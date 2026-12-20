@@ -65,9 +65,14 @@
         }
 
         .danger {
-            background: #54252b;
-            color: #ffb4ba;
-        }
+    background: #dc2626;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.danger:hover:not(:disabled) {
+    background: #b91c1c;
+}
 
         .container {
             width: 100%;
@@ -791,10 +796,14 @@
                 verticalFlip = Boolean(data.vflip);
                 updateOrientationButtons();
 
-                if (!streamBusy) {
-                    streamActive = Boolean(data.streaming);
-                    updateStreamButtons();
-                }
+                // if (!streamBusy) {
+                //     streamActive = Boolean(data.streaming);
+                //     updateStreamButtons();
+                // }
+
+                // Состояние кнопок управляется только действиями пользователя.
+                // Статус сервера не должен запускать поток в интерфейсе после перезагрузки.
+
             } catch (error) {
                 document.getElementById("statusDot").classList.remove("online");
                 document.getElementById("statusText").textContent = "Нет связи";
@@ -982,12 +991,40 @@
             }
         }
 
+        async function initializePage() {
+                streamBusy = true;
+                updateStreamButtons();
+
+                try {
+                    await apiRequest("/api/stop", {
+                        method: "POST"
+                    });
+
+                    showCameraPlaceholder("Камера остановлена");
+                    showMessage("cameraMessage", "Видеопоток остановлен");
+                } catch (error) {
+                    showCameraPlaceholder("Камера остановлена");
+                    showMessage(
+                        "cameraMessage",
+                        "Не удалось подтвердить остановку потока: " + error.message,
+                        "error"
+                    );
+                } finally {
+                    streamActive = false;
+                    streamBusy = false;
+                    updateStreamButtons();
+                }
+
+                await refreshStatus();
+                setInterval(refreshStatus, 3000);
+            }
         // Сразу задаём правильное состояние кнопок до первого ответа API.
         updateStreamButtons();
         updateOrientationButtons();
 
-        refreshStatus();
-        setInterval(refreshStatus, 3000);
+        // refreshStatus();
+        // setInterval(refreshStatus, 3000);
+        initializePage();
     </script>
 </body>
 
