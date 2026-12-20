@@ -322,3 +322,45 @@ uint8_t CameraManager::getQuality() const
 {
     return _quality;
 }
+
+bool CameraManager::setHorizontalMirror(bool enabled)
+{
+    if (_initialized)
+    {
+        sensor_t *sensor = esp_camera_sensor_get();
+
+        if (sensor == nullptr || sensor->set_hmirror(sensor, enabled ? 1 : 0) != 0)
+        {
+            return false;
+        }
+    }
+
+    _horizontalMirror = enabled;
+    return true;
+}
+
+bool CameraManager::getHorizontalMirror() const
+{
+    return _horizontalMirror;
+}
+
+bool CameraManager::setVerticalFlip(bool enabled)
+{
+    if (_initialized)
+    {
+        sensor_t *sensor = esp_camera_sensor_get();
+
+        if (sensor == nullptr || sensor->set_vflip(sensor, enabled ? 1 : 0) != 0)
+        {
+            return false;
+        }
+    }
+
+    _verticalFlip = enabled;
+    return true;
+}
+
+bool CameraManager::getVerticalFlip() const
+{
+    return _verticalFlip;
+}
