@@ -1,0 +1,29 @@
+
+#pragma once
+
+#include <Arduino.h>
+#include <WebServer.h>
+
+class WebServerManager
+{
+public:
+    void begin();
+    void loop();
+
+private:
+    WebServer _server{80};
+
+    void handleRoot();
+    void handleStream();
+    void handleStatus();
+
+    void handleStart();
+    void handleStop();
+    void handleFlash();
+    void handleSettings();
+
+    void handleNotFound();
+    void sendJson(int statusCode, const String &json);
+};
+
+extern WebServerManager webServer;
