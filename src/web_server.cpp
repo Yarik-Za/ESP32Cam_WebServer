@@ -25,7 +25,7 @@ namespace
         {
             streamClient.stop();
 
-            WiFiClient newClient = streamServer.available();
+            WiFiClient newClient = streamServer.accept();
 
             if (newClient)
             {
