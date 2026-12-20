@@ -2,6 +2,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <Preferences.h>
+#include <nvs_flash.h>
+#include <esp_err.h>
 
 #include "wifi_manager.h"
 #include "config.h"
@@ -13,6 +15,7 @@ namespace
 {
     bool connectionNotificationPending = false;
     uint32_t lastNotificationAttempt = 0;
+
     constexpr uint32_t NOTIFICATION_RETRY_MS = 10000;
 }
 
@@ -22,6 +25,19 @@ bool WiFiManager::begin()
 
     WiFi.persistent(false);
     WiFi.setAutoReconnect(true);
+
+    esp_err_t nvsResult = nvs_flash_init();
+
+    if (nvsResult != ESP_OK)
+    {
+        Serial.printf(
+            "[WIFI] NVS initialization error: %s (0x%x)\n",
+            esp_err_to_name(nvsResult),
+            nvsResult);
+
+        Serial.println(
+            "[WIFI] NVS was not erased. Check partition table or NVS state.");
+    }
 
     if (!loadCredentials())
     {
@@ -118,7 +134,10 @@ bool WiFiManager::loadCredentials()
 
     if (!preferences.begin(WIFI_NVS_NAMESPACE, true))
     {
-        Serial.println("[WIFI] Cannot open NVS.");
+        Serial.println(
+            "[WIFI] Credentials namespace is unavailable. "
+            "This can be normal on first boot.");
+
         return false;
     }
 
@@ -127,7 +146,14 @@ bool WiFiManager::loadCredentials()
 
     preferences.end();
 
-    return !_ssid.isEmpty();
+    if (_ssid.isEmpty())
+    {
+        Serial.println("[WIFI] No SSID stored in NVS.");
+        return false;
+    }
+
+    Serial.println("[WIFI] Saved credentials loaded.");
+    return true;
 }
 
 bool WiFiManager::saveCredentials(
@@ -156,11 +182,13 @@ bool WiFiManager::saveCredentials(
         WIFI_NVS_PASS_KEY,
         password);
 
-    bool ssidSaved = writtenSSID == ssid.length();
+    bool ssidSaved =
+        writtenSSID == ssid.length();
 
-    bool passwordSaved = password.isEmpty()
-                             ? preferences.isKey(WIFI_NVS_PASS_KEY)
-                             : writtenPassword == password.length();
+    bool passwordSaved =
+        password.isEmpty()
+            ? preferences.isKey(WIFI_NVS_PASS_KEY)
+            : writtenPassword == password.length();
 
     preferences.end();
 
@@ -206,7 +234,8 @@ bool WiFiManager::saveCredentials(
 
     _connected = false;
 
-    Serial.println("[WIFI] Connection failed. Setup AP remains active.");
+    Serial.println(
+        "[WIFI] Connection failed. Setup AP remains active.");
 
     startConfigAP();
     return false;
@@ -218,6 +247,7 @@ bool WiFiManager::clearCredentials()
 
     if (!preferences.begin(WIFI_NVS_NAMESPACE, false))
     {
+        Serial.println("[WIFI] Cannot open NVS to clear credentials.");
         return false;
     }
 
@@ -301,6 +331,7 @@ void WiFiManager::startConfigAP()
     {
         Serial.println("[WIFI] Setup AP started.");
         Serial.printf("[WIFI] SSID: %s\n", WIFI_AP_SSID);
+
         Serial.printf(
             "[WIFI] IP: %s\n",
             WiFi.softAPIP().toString().c_str());

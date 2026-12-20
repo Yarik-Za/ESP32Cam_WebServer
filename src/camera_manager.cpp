@@ -1,5 +1,6 @@
 
 #include <Arduino.h>
+
 #include "camera_manager.h"
 #include "config.h"
 
@@ -58,6 +59,10 @@ bool CameraManager::begin()
     pinMode(FLASH_LED_PIN, OUTPUT);
     digitalWrite(FLASH_LED_PIN, LOW);
 
+    _flashBrightness = 0;
+    _flashPwmAttached = false;
+    _streaming = false;
+
     camera_config_t config = createCameraConfig();
 
     esp_err_t result = esp_camera_init(&config);
@@ -81,9 +86,10 @@ bool CameraManager::begin()
     }
 
     _initialized = true;
-    _streaming = true;
+    _streaming = false;
 
     Serial.println("[CAMERA] OV2640 initialized successfully");
+
     Serial.printf(
         "[CAMERA] PSRAM: %s\n",
         psramFound() ? "available" : "not available");
@@ -98,15 +104,28 @@ bool CameraManager::isReady() const
 
 void CameraManager::startStream()
 {
-    if (_initialized)
+    if (!_initialized)
     {
-        _streaming = true;
-        Serial.println("[CAMERA] Stream enabled");
+        Serial.println("[CAMERA] Cannot start stream: camera is not initialized");
+        return;
     }
+
+    if (_streaming)
+    {
+        return;
+    }
+
+    _streaming = true;
+    Serial.println("[CAMERA] Stream enabled");
 }
 
 void CameraManager::stopStream()
 {
+    if (!_streaming)
+    {
+        return;
+    }
+
     _streaming = false;
     Serial.println("[CAMERA] Stream disabled");
 }
@@ -138,8 +157,12 @@ void CameraManager::setFlash(uint8_t brightness)
 {
     if (brightness == 0)
     {
-        ledcWrite(FLASH_LED_PIN, 0);
-        ledcDetach(FLASH_LED_PIN);
+        if (_flashPwmAttached)
+        {
+            ledcWrite(FLASH_LED_PIN, 0);
+            ledcDetach(FLASH_LED_PIN);
+            _flashPwmAttached = false;
+        }
 
         pinMode(FLASH_LED_PIN, OUTPUT);
         digitalWrite(FLASH_LED_PIN, LOW);
@@ -148,13 +171,24 @@ void CameraManager::setFlash(uint8_t brightness)
         return;
     }
 
-    if (!ledcAttach(FLASH_LED_PIN, 5000, 8))
+    if (!_flashPwmAttached)
     {
-        Serial.println("[CAMERA] Failed to attach flash PWM");
+        // Channel 7 avoids the camera's LEDC channel 0.
+        if (!ledcAttachChannel(FLASH_LED_PIN, 5000, 8, 7))
+        {
+            Serial.println("[CAMERA] Failed to attach flash PWM");
+            return;
+        }
+
+        _flashPwmAttached = true;
+    }
+
+    if (!ledcWrite(FLASH_LED_PIN, brightness))
+    {
+        Serial.println("[CAMERA] Failed to set flash brightness");
         return;
     }
 
-    ledcWrite(FLASH_LED_PIN, brightness);
     _flashBrightness = brightness;
 }
 

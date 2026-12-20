@@ -29,6 +29,7 @@ public:
 private:
     bool _initialized = false;
     bool _streaming = false;
+    bool _flashPwmAttached = false;
 
     uint8_t _flashBrightness = 0;
     uint8_t _quality = 12;

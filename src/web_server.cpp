@@ -422,58 +422,89 @@ void WebServerManager::handleFlash()
 
 void WebServerManager::handleSettings()
 {
-    bool success = true;
+    bool hasQuality = _server.hasArg("quality");
+    bool hasFrameSize = _server.hasArg("frame_size");
+    bool hasSSID = _server.hasArg("ssid");
 
-    if (_server.hasArg("quality"))
+    int quality = cameraManager.getQuality();
+    int frameSize = static_cast<int>(cameraManager.getFrameSize());
+
+    if (hasQuality)
     {
-        int quality = _server.arg("quality").toInt();
+        quality = _server.arg("quality").toInt();
 
         if (quality < CAMERA_MIN_QUALITY ||
             quality > CAMERA_MAX_QUALITY)
         {
-            success = false;
-        }
-        else
-        {
-            success = cameraManager.setQuality(
-                static_cast<uint8_t>(quality));
+            sendJson(
+                400,
+                "{\"success\":false,\"error\":\"Invalid JPEG quality\"}");
+
+            return;
         }
     }
 
-    if (_server.hasArg("frame_size"))
+    if (hasFrameSize)
     {
-        int frameSize = _server.arg("frame_size").toInt();
+        frameSize = _server.arg("frame_size").toInt();
 
         if (frameSize < FRAMESIZE_QQVGA ||
             frameSize > FRAMESIZE_UXGA)
         {
-            success = false;
-        }
-        else
-        {
-            success = cameraManager.setFrameSize(
-                          static_cast<framesize_t>(frameSize)) &&
-                      success;
+            sendJson(
+                400,
+                "{\"success\":false,\"error\":\"Invalid frame size\"}");
+
+            return;
         }
     }
 
-    if (_server.hasArg("ssid"))
+    if (hasSSID && _server.arg("ssid").isEmpty())
+    {
+        sendJson(
+            400,
+            "{\"success\":false,\"error\":\"SSID cannot be empty\"}");
+
+        return;
+    }
+
+    if (hasQuality &&
+        !cameraManager.setQuality(static_cast<uint8_t>(quality)))
+    {
+        sendJson(
+            500,
+            "{\"success\":false,\"error\":\"Failed to apply JPEG quality\"}");
+
+        return;
+    }
+
+    if (hasFrameSize &&
+        !cameraManager.setFrameSize(static_cast<framesize_t>(frameSize)))
+    {
+        sendJson(
+            500,
+            "{\"success\":false,\"error\":\"Failed to apply frame size\"}");
+
+        return;
+    }
+
+    if (hasSSID)
     {
         String ssid = _server.arg("ssid");
         String password = _server.arg("password");
 
-        success = wifiManager.saveCredentials(
-                      ssid,
-                      password) &&
-                  success;
-    }
+        if (!wifiManager.saveCredentials(ssid, password))
+        {
+            sendJson(
+                400,
+                "{\"success\":false,\"error\":\"Wi-Fi connection failed. Setup access point remains active.\"}");
 
-    if (!success)
-    {
-        sendJson(
-            400,
-            "{\"success\":false,\"error\":\"Invalid settings or connection failed\"}");
+            return;
+        }
 
+        // При успешном подключении точка настройки отключается.
+        // Клиент может потерять соединение до получения этого ответа.
+        sendJson(200, "{\"success\":true,\"wifiConnected\":true}");
         return;
     }
 
@@ -499,14 +530,24 @@ void WebServerManager::handleScan()
 
     String json = "{\"success\":true,\"networks\":[";
 
+    bool firstNetwork = true;
+
     for (int i = 0; i < networkCount; i++)
     {
-        if (i > 0)
+        String ssid = WiFi.SSID(i);
+
+        if (ssid.isEmpty())
+        {
+            continue;
+        }
+
+        if (!firstNetwork)
         {
             json += ",";
         }
 
-        String ssid = WiFi.SSID(i);
+        firstNetwork = false;
+
         int rssi = WiFi.RSSI(i);
 
         bool secure =

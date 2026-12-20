@@ -500,60 +500,66 @@
             cameraPlaceholder.textContent = message;
         }
 
-        function startStream() {
+        async function startStream() {
             if (streamActive) return;
 
             const button = document.getElementById("startButton");
             button.disabled = true;
 
-            apiRequest("/api/start", {
-                method: "POST"
-            })
-                .then(data => {
-                    if (!data.success) {
-                        throw new Error("Не удалось запустить камеру");
-                    }
-
-                    streamActive = true;
-
-                    cameraPlaceholder.hidden = true;
-                    cameraImage.hidden = false;
-
-                    cameraImage.src =
-                        "http://" + location.hostname +
-                        ":81/stream?t=" + Date.now();
-
-                    showMessage("cameraMessage", "Видеопоток запускается...", "success");
-                })
-                .catch(error => {
-                    streamActive = false;
-                    showCameraPlaceholder("Не удалось запустить камеру");
-                    showMessage("cameraMessage", error.message, "error");
-                })
-                .finally(() => {
-                    button.disabled = false;
+            try {
+                const data = await apiRequest("/api/start", {
+                    method: "POST"
                 });
+
+                if (!data.success) {
+                    throw new Error("Не удалось запустить камеру");
+                }
+
+                streamActive = true;
+
+                cameraPlaceholder.hidden = true;
+                cameraImage.hidden = false;
+
+                cameraImage.src =
+                    "http://" + location.hostname +
+                    ":81/stream?t=" + Date.now();
+
+                showMessage(
+                    "cameraMessage",
+                    "Видеопоток запускается...",
+                    "success"
+                );
+
+            } catch (error) {
+                streamActive = false;
+                showCameraPlaceholder("Не удалось запустить камеру");
+                showMessage("cameraMessage", error.message, "error");
+
+            } finally {
+                button.disabled = false;
+            }
         }
 
-        function stopStream() {
+        async function stopStream() {
             const button = document.getElementById("stopButton");
             button.disabled = true;
 
             streamActive = false;
             showCameraPlaceholder("Камера остановлена");
 
-            apiRequest("/api/stop", {
-                method: "POST"
-            })
-                .then(() => {
-                    showMessage("cameraMessage", "Видеопоток остановлен");
-                })
-                .catch(error => {
-                    showMessage("cameraMessage", error.message, "error");
-                })
-                .finally(() => {
-                    button.disabled = false;
+            try {
+                await apiRequest("/api/stop", {
+                    method: "POST"
                 });
+
+                showMessage("cameraMessage", "Видеопоток остановлен");
+
+            } catch (error) {
+                showMessage("cameraMessage", error.message, "error");
+
+            } finally {
+                button.disabled = false;
+            }
         }
 
         cameraImage.addEventListener("error", () => {
@@ -588,7 +594,12 @@
                     body
                 });
 
-                showMessage("settingsMessage", "Яркость вспышки изменена", "success");
+                showMessage(
+                    "settingsMessage",
+                    "Яркость вспышки изменена",
+                    "success"
+                );
+
             } catch (error) {
                 showMessage("settingsMessage", error.message, "error");
             }
@@ -613,9 +624,15 @@
                     body
                 });
 
-                showMessage("settingsMessage", "Настройки сохранены", "success");
+                showMessage(
+                    "settingsMessage",
+                    "Настройки сохранены",
+                    "success"
+                );
+
             } catch (error) {
                 showMessage("settingsMessage", error.message, "error");
+
             } finally {
                 settingsInProgress = false;
             }
@@ -650,6 +667,7 @@
                 updateFlashLabel();
 
                 document.getElementById("quality").value = String(data.quality);
+
             } catch (error) {
                 document.getElementById("statusDot").classList.remove("online");
                 document.getElementById("statusText").textContent = "Нет связи";
@@ -677,7 +695,8 @@
             document.getElementById("connectButton").disabled = true;
             document.getElementById("passwordBox").classList.remove("visible");
 
-            list.innerHTML = '<div class="placeholder">Идёт поиск Wi-Fi сетей...</div>';
+            list.innerHTML =
+                '<div class="placeholder">Идёт поиск Wi-Fi сетей...</div>';
 
             showMessage("wifiMessage", "");
 
@@ -800,7 +819,7 @@
                 body.set("ssid", selectedNetwork.ssid);
                 body.set("password", password);
 
-                await apiRequest("/api/settings", {
+                const data = await apiRequest("/api/settings", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/x-www-form-urlencoded"
@@ -808,19 +827,21 @@
                     body
                 });
 
+                if (!data.success) {
+                    throw new Error(data.error || "Не удалось подключиться");
+                }
+
                 showMessage(
                     "wifiMessage",
-                    "Подключение успешно. Обнови страницу по новому IP.",
+                    "Подключение выполнено. Подключись к домашней Wi-Fi сети и открой камеру по новому IP из Serial Monitor или Telegram.",
                     "success"
                 );
-
-                await refreshStatus();
 
             } catch (error) {
                 showMessage(
                     "wifiMessage",
-                    error.message,
-                    "error"
+                    "Соединение с точкой настройки прервано. Это может означать, что ESP32-CAM уже подключилась к домашней сети и отключила точку настройки. Подключись к домашнему Wi-Fi и проверь новый IP в Serial Monitor или Telegram. Если камера не появилась в сети, повтори настройку.",
+                    "success"
                 );
 
             } finally {
