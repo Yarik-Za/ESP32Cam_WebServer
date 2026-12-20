@@ -22,10 +22,6 @@ namespace
     const char *STREAM_BOUNDARY = "frame";
     bool filesystemReady = false;
 
-    // Состояние ориентации OV2640.
-    bool horizontalMirror = false;
-    bool verticalFlip = false;
-
     // Независимый жёсткий предел яркости вспышки.
     constexpr int SAFE_FLASH_MAX_BRIGHTNESS = 50;
 
@@ -373,8 +369,8 @@ void WebServerManager::handleStatus()
     json += "\"flash\":" + String(cameraManager.getFlash()) + ",";
     json += "\"quality\":" + String(cameraManager.getQuality()) + ",";
     json += "\"frameSize\":" + String(static_cast<int>(cameraManager.getFrameSize())) + ",";
-    json += "\"hmirror\":" + jsonBool(horizontalMirror) + ",";
-    json += "\"vflip\":" + jsonBool(verticalFlip) + ",";
+    json += "\"hmirror\":" + jsonBool(cameraManager.getHorizontalMirror()) + ",";
+    json += "\"vflip\":" + jsonBool(cameraManager.getVerticalFlip()) + ",";
     json += "\"temperature\":";
 
     if (isfinite(chipTemperature))
@@ -458,8 +454,8 @@ void WebServerManager::handleSettings()
 
     int quality = cameraManager.getQuality();
     int frameSize = static_cast<int>(cameraManager.getFrameSize());
-    int hMirror = horizontalMirror ? 1 : 0;
-    int vFlip = verticalFlip ? 1 : 0;
+    int hMirror = cameraManager.getHorizontalMirror() ? 1 : 0;
+    int vFlip = cameraManager.getVerticalFlip() ? 1 : 0;
 
     if (hasQuality)
     {
@@ -527,32 +523,18 @@ void WebServerManager::handleSettings()
         return;
     }
 
-    if (hasHMirror || hasVFlip)
+    if (hasHMirror && !cameraManager.setHorizontalMirror(hMirror != 0))
     {
-        sensor_t *sensor = esp_camera_sensor_get();
-
-        if (sensor == nullptr)
-        {
-            sendJson(500, "{\"success\":false,\"error\":\"Camera sensor unavailable\"}");
-            return;
-        }
-
-        if (hasHMirror && sensor->set_hmirror(sensor, hMirror) != 0)
-        {
-            sendJson(500, "{\"success\":false,\"error\":\"Failed to set horizontal mirror\"}");
-            return;
-        }
-
-        if (hasVFlip && sensor->set_vflip(sensor, vFlip) != 0)
-        {
-            sendJson(500, "{\"success\":false,\"error\":\"Failed to set vertical flip\"}");
-            return;
-        }
-
-        horizontalMirror = hMirror != 0;
-        verticalFlip = vFlip != 0;
+        sendJson(500, "{\"success\":false,\"error\":\"Failed to set horizontal mirror\"}");
+        return;
     }
 
+    if (hasVFlip && !cameraManager.setVerticalFlip(vFlip != 0))
+    {
+        sendJson(500, "{\"success\":false,\"error\":\"Failed to set vertical flip\"}");
+        return;
+    }
+    
     if (hasSSID)
     {
         const String ssid = _server.arg("ssid");
