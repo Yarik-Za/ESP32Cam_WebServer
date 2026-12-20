@@ -156,6 +156,7 @@ void CameraManager::returnFrame(camera_fb_t *frame)
 
 bool CameraManager::setFlash(uint8_t brightness)
 {
+    brightness = min(brightness, FLASH_MAX_BRIGHTNESS);
     if (brightness == 0) {
         if (_flashPwmAttached) {
             const bool dutyCleared = ledcWrite(FLASH_LED_PIN, 0);
