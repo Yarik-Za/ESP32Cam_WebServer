@@ -23,51 +23,49 @@ bool WiFiManager::begin()
     WiFi.persistent(false);
     WiFi.setAutoReconnect(true);
 
-    if (!loadCredentials())
-    {
+    if (!loadCredentials()) {
         Serial.println("[WIFI] No saved credentials.");
         startConfigAP();
         return true;
     }
 
-    if (connectToWiFi())
-    {
+    if (connectToWiFi()) {
         return true;
     }
 
     Serial.println("[WIFI] Connection failed. Starting setup AP.");
     startConfigAP();
-
     return true;
 }
 
 void WiFiManager::loop()
 {
-    if (WiFi.status() == WL_CONNECTED)
-    {
-        if (!_connected)
-        {
+    if (WiFi.status() == WL_CONNECTED) {
+        if (!_connected) {
             _connected = true;
             connectionNotificationPending = true;
 
-            String ip = WiFi.localIP().toString();
+            const String ip = WiFi.localIP().toString();
 
             Serial.println("[WIFI] Connected successfully!");
             Serial.printf("[WIFI] Local IP: %s\n", ip.c_str());
             Serial.printf("[WIFI] Local IP: %s\n", ip.c_str());
 
-            if (_configMode)
-            {
+            if (_configMode) {
                 stopConfigAP();
             }
         }
 
+        // Не повторяем бесполезные попытки, если Telegram не настроен.
+        if (connectionNotificationPending && !telegramBot.isReady()) {
+            connectionNotificationPending = false;
+        }
+
         if (connectionNotificationPending &&
-            millis() - lastNotificationAttempt >= NOTIFICATION_RETRY_MS)
-        {
+            millis() - lastNotificationAttempt >= NOTIFICATION_RETRY_MS) {
             lastNotificationAttempt = millis();
 
-            String ip = WiFi.localIP().toString();
+            const String ip = WiFi.localIP().toString();
 
             String message;
             message += "ESP32-CAM ONLINE\n\n";
@@ -77,13 +75,10 @@ void WiFiManager::loop()
             message += "Web panel: http://" + ip + "\n";
             message += "Camera: ready to check";
 
-            if (telegramBot.sendMessage(message))
-            {
+            if (telegramBot.sendMessage(message)) {
                 connectionNotificationPending = false;
                 Serial.println("[WIFI] Telegram notification sent.");
-            }
-            else
-            {
+            } else {
                 Serial.println("[WIFI] Telegram notification failed. Will retry.");
             }
         }
@@ -91,19 +86,16 @@ void WiFiManager::loop()
         return;
     }
 
-    if (_connected)
-    {
+    if (_connected) {
         _connected = false;
         Serial.println("[WIFI] Connection lost.");
     }
 
-    if (_ssid.isEmpty())
-    {
+    if (_ssid.isEmpty()) {
         return;
     }
 
-    if (millis() - _lastReconnectAttempt < WIFI_RECONNECT_INTERVAL_MS)
-    {
+    if (millis() - _lastReconnectAttempt < WIFI_RECONNECT_INTERVAL_MS) {
         return;
     }
 
@@ -117,12 +109,10 @@ bool WiFiManager::loadCredentials()
 {
     Preferences preferences;
 
-    if (!preferences.begin(WIFI_NVS_NAMESPACE, true))
-    {
+    if (!preferences.begin(WIFI_NVS_NAMESPACE, true)) {
         Serial.println(
             "[WIFI] Credentials namespace is unavailable. "
             "This can be normal on first boot.");
-
         return false;
     }
 
@@ -131,8 +121,7 @@ bool WiFiManager::loadCredentials()
 
     preferences.end();
 
-    if (_ssid.isEmpty())
-    {
+    if (_ssid.isEmpty()) {
         Serial.println("[WIFI] No SSID stored in NVS.");
         return false;
     }
@@ -145,8 +134,7 @@ bool WiFiManager::saveCredentials(
     const String &ssid,
     const String &password)
 {
-    if (ssid.isEmpty())
-    {
+    if (ssid.isEmpty()) {
         Serial.println("[WIFI] SSID cannot be empty.");
         return false;
     }
@@ -159,28 +147,22 @@ bool WiFiManager::saveCredentials(
 
     WiFi.begin(ssid.c_str(), password.c_str());
 
-    uint32_t startedAt = millis();
+    const uint32_t startedAt = millis();
 
     while (WiFi.status() != WL_CONNECTED &&
-           millis() - startedAt < WIFI_CONNECT_TIMEOUT_MS)
-    {
+           millis() - startedAt < WIFI_CONNECT_TIMEOUT_MS) {
         delay(250);
         Serial.print(".");
     }
 
     Serial.println();
 
-    if (WiFi.status() != WL_CONNECTED)
-    {
+    if (WiFi.status() != WL_CONNECTED) {
         Serial.println("[WIFI] Connection failed. Credentials were not saved.");
 
+        // Disconnect only the station interface. Do not restart the setup AP:
+        // restarting it here could drop the browser before its HTTP error arrives.
         WiFi.disconnect(false, false);
-
-        if (_configMode)
-        {
-            startConfigAP();
-        }
-
         return false;
     }
 
@@ -190,65 +172,76 @@ bool WiFiManager::saveCredentials(
 
     Preferences preferences;
 
-    if (!preferences.begin(WIFI_NVS_NAMESPACE, false))
-    {
+    if (!preferences.begin(WIFI_NVS_NAMESPACE, false)) {
         Serial.println("[WIFI] Cannot open NVS for writing.");
-
         WiFi.disconnect(false, false);
-
-        if (_configMode)
-        {
-            startConfigAP();
-        }
-
         return false;
     }
 
-    size_t writtenSSID = preferences.putString(
-        WIFI_NVS_SSID_KEY,
-        ssid);
+    // Keep a copy so a partial NVS write cannot leave a mixed SSID/password pair.
+    const bool hadOldSSID = preferences.isKey(WIFI_NVS_SSID_KEY);
+    const bool hadOldPassword = preferences.isKey(WIFI_NVS_PASS_KEY);
+    const String oldSSID = preferences.getString(WIFI_NVS_SSID_KEY, "");
+    const String oldPassword = preferences.getString(WIFI_NVS_PASS_KEY, "");
 
-    size_t writtenPassword = preferences.putString(
-        WIFI_NVS_PASS_KEY,
-        password);
+    const size_t writtenSSID = preferences.putString(WIFI_NVS_SSID_KEY, ssid);
+    const size_t writtenPassword = preferences.putString(WIFI_NVS_PASS_KEY, password);
 
-    bool ssidSaved = writtenSSID == ssid.length();
+    const bool ssidSaved = writtenSSID == ssid.length();
+    const bool passwordSaved = password.isEmpty()
+                                   ? preferences.isKey(WIFI_NVS_PASS_KEY)
+                                   : writtenPassword == password.length();
 
-    bool passwordSaved =
-        password.isEmpty()
-            ? preferences.isKey(WIFI_NVS_PASS_KEY)
-            : writtenPassword == password.length();
+    if (!ssidSaved || !passwordSaved) {
+        Serial.println("[WIFI] Failed to save credentials. Restoring previous values.");
+
+        bool rollbackOK = true;
+
+        if (hadOldSSID) {
+            rollbackOK = preferences.putString(WIFI_NVS_SSID_KEY, oldSSID) ==
+                         oldSSID.length() && rollbackOK;
+        } else {
+            rollbackOK = (preferences.remove(WIFI_NVS_SSID_KEY) ||
+                          !preferences.isKey(WIFI_NVS_SSID_KEY)) && rollbackOK;
+        }
+
+        if (hadOldPassword) {
+            const size_t restored = preferences.putString(
+                WIFI_NVS_PASS_KEY,
+                oldPassword);
+
+            const bool passwordRestored = oldPassword.isEmpty()
+                                              ? preferences.isKey(WIFI_NVS_PASS_KEY)
+                                              : restored == oldPassword.length();
+
+            rollbackOK = passwordRestored && rollbackOK;
+        } else {
+            rollbackOK = (preferences.remove(WIFI_NVS_PASS_KEY) ||
+                          !preferences.isKey(WIFI_NVS_PASS_KEY)) && rollbackOK;
+        }
+
+        if (!rollbackOK) {
+            Serial.println("[WIFI] WARNING: NVS rollback was not fully successful.");
+        }
+
+        preferences.end();
+        WiFi.disconnect(false, false);
+        return false;
+    }
 
     preferences.end();
 
-    if (!ssidSaved || !passwordSaved)
-    {
-        Serial.println("[WIFI] Failed to save credentials.");
-
-        WiFi.disconnect(false, false);
-
-        if (_configMode)
-        {
-            startConfigAP();
-        }
-
-        return false;
-    }
-
     _ssid = ssid;
     _password = password;
-
     _connected = false;
     _lastReconnectAttempt = 0;
 
-    connectionNotificationPending = true;
+    connectionNotificationPending = telegramBot.isReady();
     lastNotificationAttempt = 0;
 
     Serial.println("[WIFI] Credentials saved successfully.");
 
-    // Точку настройки здесь не отключаем.
-    // Она будет отключена в loop() после ответа HTTP-клиенту.
-
+    // Setup AP is disabled by loop() only after the HTTP response is sent.
     return true;
 }
 
@@ -256,17 +249,15 @@ bool WiFiManager::clearCredentials()
 {
     Preferences preferences;
 
-    if (!preferences.begin(WIFI_NVS_NAMESPACE, false))
-    {
+    if (!preferences.begin(WIFI_NVS_NAMESPACE, false)) {
         Serial.println("[WIFI] Cannot open NVS to clear credentials.");
         return false;
     }
 
-    bool result = preferences.clear();
+    const bool result = preferences.clear();
     preferences.end();
 
-    if (result)
-    {
+    if (result) {
         _ssid = "";
         _password = "";
         _connected = false;
@@ -283,29 +274,26 @@ bool WiFiManager::clearCredentials()
 
 bool WiFiManager::connectToWiFi()
 {
-    if (_ssid.isEmpty())
-    {
+    if (_ssid.isEmpty()) {
         return false;
     }
 
     WiFi.mode(WIFI_STA);
     WiFi.begin(_ssid.c_str(), _password.c_str());
 
-    uint32_t startedAt = millis();
+    const uint32_t startedAt = millis();
 
     Serial.printf("[WIFI] Connecting to %s", _ssid.c_str());
 
     while (WiFi.status() != WL_CONNECTED &&
-           millis() - startedAt < WIFI_CONNECT_TIMEOUT_MS)
-    {
+           millis() - startedAt < WIFI_CONNECT_TIMEOUT_MS) {
         delay(250);
         Serial.print(".");
     }
 
     Serial.println();
 
-    if (WiFi.status() == WL_CONNECTED)
-    {
+    if (WiFi.status() == WL_CONNECTED) {
         _connected = false;
         connectionNotificationPending = true;
         lastNotificationAttempt = 0;
@@ -330,7 +318,7 @@ void WiFiManager::startConfigAP()
         WIFI_AP_GATEWAY,
         WIFI_AP_SUBNET);
 
-    bool result = WiFi.softAP(
+    const bool result = WiFi.softAP(
         WIFI_AP_SSID,
         WIFI_AP_PASSWORD,
         WIFI_AP_CHANNEL,
@@ -339,31 +327,23 @@ void WiFiManager::startConfigAP()
 
     _configMode = result;
 
-    if (result)
-    {
+    if (result) {
         Serial.println("[WIFI] Setup AP started.");
         Serial.printf("[WIFI] SSID: %s\n", WIFI_AP_SSID);
-
-        Serial.printf(
-            "[WIFI] IP: %s\n",
-            WiFi.softAPIP().toString().c_str());
-    }
-    else
-    {
+        Serial.printf("[WIFI] IP: %s\n", WiFi.softAPIP().toString().c_str());
+    } else {
         Serial.println("[WIFI] Failed to start setup AP.");
     }
 }
 
 void WiFiManager::stopConfigAP()
 {
-    if (!_configMode)
-    {
+    if (!_configMode) {
         return;
     }
 
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
-
     _configMode = false;
 
     Serial.println("[WIFI] Setup AP disabled.");
@@ -381,13 +361,11 @@ bool WiFiManager::isConfigMode() const
 
 String WiFiManager::getIP() const
 {
-    if (WiFi.status() == WL_CONNECTED)
-    {
+    if (WiFi.status() == WL_CONNECTED) {
         return WiFi.localIP().toString();
     }
 
-    if (_configMode)
-    {
+    if (_configMode) {
         return WiFi.softAPIP().toString();
     }
 
@@ -396,8 +374,7 @@ String WiFiManager::getIP() const
 
 String WiFiManager::getSSID() const
 {
-    if (WiFi.status() == WL_CONNECTED)
-    {
+    if (WiFi.status() == WL_CONNECTED) {
         return WiFi.SSID();
     }
 

@@ -36,13 +36,12 @@ camera_config_t CameraManager::createCameraConfig()
     config.frame_size = _frameSize;
     config.jpeg_quality = _quality;
 
-    bool hasPsram = psramFound();
+    const bool hasPsram = psramFound();
 
     config.fb_count = hasPsram ? 2 : 1;
     config.fb_location = hasPsram
                              ? CAMERA_FB_IN_PSRAM
                              : CAMERA_FB_IN_DRAM;
-
     config.grab_mode = CAMERA_GRAB_LATEST;
 
     return config;
@@ -50,8 +49,7 @@ camera_config_t CameraManager::createCameraConfig()
 
 bool CameraManager::begin()
 {
-    if (_initialized)
-    {
+    if (_initialized) {
         return true;
     }
 
@@ -65,43 +63,32 @@ bool CameraManager::begin()
     _streaming = false;
 
     camera_config_t config = createCameraConfig();
+    const esp_err_t result = esp_camera_init(&config);
 
-    esp_err_t result = esp_camera_init(&config);
-
-    if (result != ESP_OK)
-    {
-        Serial.printf(
-            "[CAMERA] Initialization failed: 0x%x\n",
-            result);
-
+    if (result != ESP_OK) {
+        Serial.printf("[CAMERA] Initialization failed: 0x%x\n", result);
         _initialized = false;
         return false;
     }
 
     sensor_t *sensor = esp_camera_sensor_get();
 
-    if (sensor == nullptr)
-    {
+    if (sensor == nullptr) {
         Serial.println("[CAMERA] Sensor handle is unavailable.");
-
         esp_camera_deinit();
         _initialized = false;
         return false;
     }
 
-    if (sensor->set_framesize(sensor, _frameSize) != 0)
-    {
+    if (sensor->set_framesize(sensor, _frameSize) != 0) {
         Serial.println("[CAMERA] Failed to set initial frame size.");
-
         esp_camera_deinit();
         _initialized = false;
         return false;
     }
 
-    if (sensor->set_quality(sensor, _quality) != 0)
-    {
+    if (sensor->set_quality(sensor, _quality) != 0) {
         Serial.println("[CAMERA] Failed to set initial JPEG quality.");
-
         esp_camera_deinit();
         _initialized = false;
         return false;
@@ -111,10 +98,7 @@ bool CameraManager::begin()
     _streaming = false;
 
     Serial.println("[CAMERA] OV2640 initialized successfully");
-
-    Serial.printf(
-        "[CAMERA] PSRAM: %s\n",
-        psramFound() ? "available" : "not available");
+    Serial.printf("[CAMERA] PSRAM: %s\n", psramFound() ? "available" : "not available");
 
     return true;
 }
@@ -126,14 +110,12 @@ bool CameraManager::isReady() const
 
 void CameraManager::startStream()
 {
-    if (!_initialized)
-    {
+    if (!_initialized) {
         Serial.println("[CAMERA] Cannot start stream: camera is not initialized");
         return;
     }
 
-    if (_streaming)
-    {
+    if (_streaming) {
         return;
     }
 
@@ -143,8 +125,7 @@ void CameraManager::startStream()
 
 void CameraManager::stopStream()
 {
-    if (!_streaming)
-    {
+    if (!_streaming) {
         return;
     }
 
@@ -159,8 +140,7 @@ bool CameraManager::isStreaming() const
 
 camera_fb_t *CameraManager::getFrame()
 {
-    if (!isStreaming())
-    {
+    if (!isStreaming()) {
         return nullptr;
     }
 
@@ -169,36 +149,45 @@ camera_fb_t *CameraManager::getFrame()
 
 void CameraManager::returnFrame(camera_fb_t *frame)
 {
-    if (frame != nullptr)
-    {
+    if (frame != nullptr) {
         esp_camera_fb_return(frame);
     }
 }
 
 bool CameraManager::setFlash(uint8_t brightness)
 {
-    if (brightness == 0)
-    {
-        if (_flashPwmAttached)
-        {
-            ledcWrite(FLASH_LED_PIN, 0);
-            ledcDetach(FLASH_LED_PIN);
-            _flashPwmAttached = false;
+    if (brightness == 0) {
+        if (_flashPwmAttached) {
+            const bool dutyCleared = ledcWrite(FLASH_LED_PIN, 0);
+            const bool detached = ledcDetach(FLASH_LED_PIN);
+
+            if (detached) {
+                _flashPwmAttached = false;
+                pinMode(FLASH_LED_PIN, OUTPUT);
+                digitalWrite(FLASH_LED_PIN, LOW);
+            }
+
+            _flashBrightness = 0;
+
+            if (!dutyCleared && !detached) {
+                Serial.println("[CAMERA] Failed to switch flash off");
+                return false;
+            }
+
+            return true;
         }
 
         pinMode(FLASH_LED_PIN, OUTPUT);
         digitalWrite(FLASH_LED_PIN, LOW);
-
         _flashBrightness = 0;
         return true;
     }
 
-    if (!_flashPwmAttached)
-    {
-        // Канал 7 не пересекается с каналом 0 камеры.
-        if (!ledcAttachChannel(FLASH_LED_PIN, 5000, 8, 7))
-        {
+    if (!_flashPwmAttached) {
+        // LEDC channel 7 is separate from the camera XCLK channel 0.
+        if (!ledcAttachChannel(FLASH_LED_PIN, 5000, 8, 7)) {
             Serial.println("[CAMERA] Failed to attach flash PWM");
+            pinMode(FLASH_LED_PIN, OUTPUT);
             digitalWrite(FLASH_LED_PIN, LOW);
             return false;
         }
@@ -206,14 +195,20 @@ bool CameraManager::setFlash(uint8_t brightness)
         _flashPwmAttached = true;
     }
 
-    if (!ledcWrite(FLASH_LED_PIN, brightness))
-    {
+    if (!ledcWrite(FLASH_LED_PIN, brightness)) {
         Serial.println("[CAMERA] Failed to set flash brightness");
 
-        ledcWrite(FLASH_LED_PIN, 0);
-        digitalWrite(FLASH_LED_PIN, LOW);
+        if (ledcWrite(FLASH_LED_PIN, 0)) {
+            _flashBrightness = 0;
+        } else if (ledcDetach(FLASH_LED_PIN)) {
+            _flashPwmAttached = false;
+            pinMode(FLASH_LED_PIN, OUTPUT);
+            digitalWrite(FLASH_LED_PIN, LOW);
+            _flashBrightness = 0;
+        } else {
+            Serial.println("[CAMERA] WARNING: Could not force flash output low");
+        }
 
-        _flashBrightness = 0;
         return false;
     }
 
@@ -228,27 +223,22 @@ uint8_t CameraManager::getFlash() const
 
 bool CameraManager::setFrameSize(framesize_t frameSize)
 {
-    if (frameSize < FRAMESIZE_QQVGA ||
-        frameSize > FRAMESIZE_UXGA)
-    {
+    if (frameSize < FRAMESIZE_QQVGA || frameSize > FRAMESIZE_UXGA) {
         return false;
     }
 
-    if (!_initialized)
-    {
+    if (!_initialized) {
         _frameSize = frameSize;
         return true;
     }
 
     sensor_t *sensor = esp_camera_sensor_get();
 
-    if (sensor == nullptr)
-    {
+    if (sensor == nullptr) {
         return false;
     }
 
-    if (sensor->set_framesize(sensor, frameSize) != 0)
-    {
+    if (sensor->set_framesize(sensor, frameSize) != 0) {
         return false;
     }
 
@@ -263,23 +253,18 @@ framesize_t CameraManager::getFrameSize() const
 
 bool CameraManager::setQuality(uint8_t quality)
 {
-    if (quality < CAMERA_MIN_QUALITY ||
-        quality > CAMERA_MAX_QUALITY)
-    {
+    if (quality < CAMERA_MIN_QUALITY || quality > CAMERA_MAX_QUALITY) {
         return false;
     }
 
-    if (_initialized)
-    {
+    if (_initialized) {
         sensor_t *sensor = esp_camera_sensor_get();
 
-        if (sensor == nullptr)
-        {
+        if (sensor == nullptr) {
             return false;
         }
 
-        if (sensor->set_quality(sensor, quality) != 0)
-        {
+        if (sensor->set_quality(sensor, quality) != 0) {
             return false;
         }
     }
