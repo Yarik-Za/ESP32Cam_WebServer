@@ -25,6 +25,12 @@ public:
     bool setQuality(uint8_t quality);
     uint8_t getQuality() const;
 
+    bool setHorizontalMirror(bool enabled);
+    bool getHorizontalMirror() const;
+
+    bool setVerticalFlip(bool enabled);
+    bool getVerticalFlip() const;
+
 private:
     bool _initialized = false;
     bool _streaming = false;
@@ -34,6 +40,12 @@ private:
     uint8_t _quality = 12;
 
     framesize_t _frameSize = FRAMESIZE_VGA;
+
+    bool _horizontalMirror = false;
+    bool _verticalFlip = false;
+
+    bool initializeCamera();
+    void deinitializeCamera();
 
     camera_config_t createCameraConfig();
 };
