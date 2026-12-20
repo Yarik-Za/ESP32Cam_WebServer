@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <WebServer.h>
 
+
 class WebServerManager
 {
 public:
@@ -24,6 +25,8 @@ private:
 
     void handleNotFound();
     void sendJson(int statusCode, const String &json);
+
+    void handleScan();
 };
 
 extern WebServerManager webServer;

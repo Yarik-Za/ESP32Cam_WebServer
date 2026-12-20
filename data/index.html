@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10141d">
+    <title>ESP32-CAM</title>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #10141d;
+            --panel: #191f2b;
+            --panel2: #222a38;
+            --border: #30394a;
+            --text: #f1f4f9;
+            --muted: #929db0;
+            --accent: #f59e0b;
+            --green: #22c55e;
+            --red: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+
+        button {
+            border: 0;
+            border-radius: 11px;
+            padding: 12px 16px;
+            background: var(--panel2);
+            color: var(--text);
+            cursor: pointer;
+            transition: .15s;
+        }
+
+        button:active {
+            transform: scale(.98);
+        }
+
+        button:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+
+        .primary {
+            background: var(--accent);
+            color: #17120a;
+            font-weight: 700;
+        }
+
+        .danger {
+            background: #54252b;
+            color: #ffb4ba;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1050px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 22px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 25px;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 5px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--red);
+        }
+
+        .dot.online {
+            background: var(--green);
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
+            gap: 18px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+            min-width: 0;
+        }
+
+        .panel h2 {
+            font-size: 16px;
+            margin: 0 0 16px;
+        }
+
+        .camera {
+            overflow: hidden;
+            background: #080b10;
+            border-radius: 12px;
+            aspect-ratio: 4 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .camera img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .placeholder {
+            color: var(--muted);
+            text-align: center;
+            padding: 20px;
+        }
+
+        .camera-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 14px;
+        }
+
+        .camera-controls button {
+            flex: 1;
+            min-width: 110px;
+        }
+
+        .control {
+            margin-bottom: 22px;
+        }
+
+        .control:last-child {
+            margin-bottom: 0;
+        }
+
+        .control label {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .value {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+        }
+
+        select,
+        input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--panel2);
+            color: var(--text);
+            outline: none;
+        }
+
+        .wifi-info {
+            padding: 12px;
+            margin-bottom: 14px;
+            background: var(--panel2);
+            border-radius: 10px;
+            font-size: 13px;
+            color: var(--muted);
+            line-height: 1.7;
+            overflow-wrap: anywhere;
+        }
+
+        .wifi-actions {
+            display: flex;
+            gap: 9px;
+            margin-bottom: 13px;
+        }
+
+        .wifi-actions button {
+            flex: 1;
+        }
+
+        .network-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 250px;
+            overflow-y: auto;
+            margin-bottom: 14px;
+        }
+
+        .network {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px;
+            background: var(--panel2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .network.selected {
+            border-color: var(--accent);
+            background: #30291e;
+        }
+
+        .network-name {
+            min-width: 0;
+            overflow-wrap: anywhere;
+            font-size: 14px;
+        }
+
+        .network-meta {
+            white-space: nowrap;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .password-box {
+            display: none;
+            margin-bottom: 12px;
+        }
+
+        .password-box.visible {
+            display: block;
+        }
+
+        .password-box label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 8px;
+            color: var(--muted);
+        }
+
+        .connect-button {
+            width: 100%;
+        }
+
+        .message {
+            min-height: 20px;
+            margin-top: 10px;
+            color: var(--muted);
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        .message.error {
+            color: #ff8585;
+        }
+
+        .message.success {
+            color: var(--green);
+        }
+
+        .footer {
+            text-align: center;
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 720px) {
+            body {
+                padding: 13px;
+            }
+
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            header {
+                align-items: flex-start;
+            }
+
+            h1 {
+                font-size: 22px;
+            }
+
+            .panel {
+                padding: 14px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <header>
+            <div>
+                <h1>ESP32-CAM</h1>
+                <div class="subtitle">Camera control panel</div>
+            </div>
+
+            <div class="status">
+                <span class="dot" id="statusDot"></span>
+                <span id="statusText">Подключение...</span>
+            </div>
+        </header>
+
+        <main class="layout">
+
+            <section class="panel">
+                <h2>Камера</h2>
+
+                <div class="camera">
+                    <img id="cameraImage" alt="Видеопоток" hidden>
+                    <div class="placeholder" id="cameraPlaceholder">
+                        Камера остановлена
+                    </div>
+                </div>
+
+                <div class="camera-controls">
+                    <button class="primary" id="startButton" onclick="startStream()">
+                        Запустить
+                    </button>
+
+                    <button class="danger" id="stopButton" onclick="stopStream()">
+                        Остановить
+                    </button>
+                </div>
+
+                <div class="message" id="cameraMessage"></div>
+            </section>
+
+            <div>
+
+                <section class="panel" style="margin-bottom:18px">
+                    <h2>Изображение</h2>
+
+                    <div class="control">
+                        <label>
+                            <span>Яркость вспышки</span>
+                            <span class="value" id="flashValue">0</span>
+                        </label>
+
+                        <input type="range" id="flashSlider" min="0" max="255" value="0" oninput="updateFlashLabel()"
+                            onchange="setFlash(this.value)">
+                    </div>
+
+                    <div class="control">
+                        <label for="quality">
+                            Качество JPEG
+                        </label>
+
+                        <select id="quality" onchange="saveCameraSettings()">
+                            <option value="4">Максимальное</option>
+                            <option value="8">Высокое</option>
+                            <option value="12" selected>Хорошее</option>
+                            <option value="20">Среднее</option>
+                            <option value="30">Экономное</option>
+                            <option value="40">Минимальное</option>
+                        </select>
+                    </div>
+
+                    <div class="control">
+                        <label for="resolution">
+                            Разрешение
+                        </label>
+
+                        <select id="resolution" onchange="saveCameraSettings()">
+                            <option value="5">QVGA (320×240)</option>
+                            <option value="8" selected>VGA (640×480)</option>
+                            <option value="9">SVGA (800×600)</option>
+                            <option value="10">XGA (1024×768)</option>
+                            <option value="11">HD (1280×720)</option>
+                            <option value="12">SXGA (1280×1024)</option>
+                            <option value="13">UXGA (1600×1200)</option>
+                        </select>
+                    </div>
+
+                    <div class="message" id="settingsMessage"></div>
+                </section>
+
+                <section class="panel">
+                    <h2>Wi-Fi</h2>
+
+                    <div class="wifi-info">
+                        <div>Состояние: <strong id="wifiState">Проверка...</strong></div>
+                        <div>Сеть: <strong id="wifiSSID">—</strong></div>
+                        <div>IP: <strong id="wifiIP">—</strong></div>
+                    </div>
+
+                    <div class="wifi-actions">
+                        <button class="primary" id="scanButton" onclick="scanNetworks()">
+                            Найти сети
+                        </button>
+                    </div>
+
+                    <div class="network-list" id="networkList">
+                        <div class="placeholder">
+                            Нажми «Найти сети»
+                        </div>
+                    </div>
+
+                    <div class="password-box" id="passwordBox">
+                        <label for="wifiPassword">Пароль выбранной сети</label>
+                        <input type="password" id="wifiPassword" placeholder="Введите пароль"
+                            autocomplete="new-password">
+                    </div>
+
+                    <button class="primary connect-button" id="connectButton" onclick="connectWiFi()" disabled>
+                        Подключиться
+                    </button>
+
+                    <div class="message" id="wifiMessage"></div>
+                </section>
+
+            </div>
+        </main>
+
+        <div class="footer">
+            ESP32-CAM · Local web interface
+        </div>
+
+    </div>
+
+    <script>
+        const API = "";
+
+        let selectedNetwork = null;
+        let streamActive = false;
+        let scanInProgress = false;
+        let settingsInProgress = false;
+
+        const cameraImage = document.getElementById("cameraImage");
+        const cameraPlaceholder = document.getElementById("cameraPlaceholder");
+
+        function showMessage(id, message, type = "") {
+            const element = document.getElementById(id);
+            element.textContent = message;
+            element.className = "message " + type;
+        }
+
+        async function apiRequest(path, options = {}) {
+            const response = await fetch(API + path, {
+                cache: "no-store",
+                ...options
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Ошибка HTTP " + response.status);
+            }
+
+            return data;
+        }
+
+        function showCameraPlaceholder(message) {
+            cameraImage.hidden = true;
+            cameraImage.removeAttribute("src");
+            cameraPlaceholder.hidden = false;
+            cameraPlaceholder.textContent = message;
+        }
+
+        function startStream() {
+            if (streamActive) return;
+
+            const button = document.getElementById("startButton");
+            button.disabled = true;
+
+            apiRequest("/api/start", {
+                method: "POST"
+            })
+                .then(data => {
+                    if (!data.success) {
+                        throw new Error("Не удалось запустить камеру");
+                    }
+
+                    streamActive = true;
+
+                    cameraPlaceholder.hidden = true;
+                    cameraImage.hidden = false;
+
+                    cameraImage.src =
+                        "http://" + location.hostname +
+                        ":81/stream?t=" + Date.now();
+
+                    showMessage("cameraMessage", "Видеопоток запускается...", "success");
+                })
+                .catch(error => {
+                    streamActive = false;
+                    showCameraPlaceholder("Не удалось запустить камеру");
+                    showMessage("cameraMessage", error.message, "error");
+                })
+                .finally(() => {
+                    button.disabled = false;
+                });
+        }
+
+        function stopStream() {
+            const button = document.getElementById("stopButton");
+            button.disabled = true;
+
+            streamActive = false;
+            showCameraPlaceholder("Камера остановлена");
+
+            apiRequest("/api/stop", {
+                method: "POST"
+            })
+                .then(() => {
+                    showMessage("cameraMessage", "Видеопоток остановлен");
+                })
+                .catch(error => {
+                    showMessage("cameraMessage", error.message, "error");
+                })
+                .finally(() => {
+                    button.disabled = false;
+                });
+        }
+
+        cameraImage.addEventListener("error", () => {
+            if (streamActive) {
+                showMessage(
+                    "cameraMessage",
+                    "Нет изображения. Проверь подключение камеры.",
+                    "error"
+                );
+            }
+        });
+
+        cameraImage.addEventListener("load", () => {
+            showMessage("cameraMessage", "Видеопоток работает", "success");
+        });
+
+        function updateFlashLabel() {
+            document.getElementById("flashValue").textContent =
+                document.getElementById("flashSlider").value;
+        }
+
+        async function setFlash(value) {
+            try {
+                const body = new URLSearchParams();
+                body.set("brightness", value);
+
+                await apiRequest("/api/flash", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded"
+                    },
+                    body
+                });
+
+                showMessage("settingsMessage", "Яркость вспышки изменена", "success");
+            } catch (error) {
+                showMessage("settingsMessage", error.message, "error");
+            }
+        }
+
+        async function saveCameraSettings() {
+            if (settingsInProgress) return;
+
+            settingsInProgress = true;
+
+            try {
+                const body = new URLSearchParams();
+
+                body.set("quality", document.getElementById("quality").value);
+                body.set("frame_size", document.getElementById("resolution").value);
+
+                await apiRequest("/api/settings", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded"
+                    },
+                    body
+                });
+
+                showMessage("settingsMessage", "Настройки сохранены", "success");
+            } catch (error) {
+                showMessage("settingsMessage", error.message, "error");
+            } finally {
+                settingsInProgress = false;
+            }
+        }
+
+        async function refreshStatus() {
+            try {
+                const data = await apiRequest("/api/status");
+
+                document.getElementById("statusDot").classList.toggle(
+                    "online",
+                    data.connected || data.configMode
+                );
+
+                document.getElementById("statusText").textContent =
+                    data.connected ? "В сети" :
+                        data.configMode ? "Режим настройки" :
+                            "Нет соединения";
+
+                document.getElementById("wifiState").textContent =
+                    data.connected ? "Подключено" :
+                        data.configMode ? "Точка доступа" :
+                            "Отключено";
+
+                document.getElementById("wifiSSID").textContent =
+                    data.ssid || "—";
+
+                document.getElementById("wifiIP").textContent =
+                    data.ip || "—";
+
+                document.getElementById("flashSlider").value = data.flash;
+                updateFlashLabel();
+
+                document.getElementById("quality").value = String(data.quality);
+            } catch (error) {
+                document.getElementById("statusDot").classList.remove("online");
+                document.getElementById("statusText").textContent = "Нет связи";
+            }
+        }
+
+        function signalLabel(rssi) {
+            if (rssi >= -55) return "Отличный";
+            if (rssi >= -67) return "Хороший";
+            if (rssi >= -75) return "Средний";
+            return "Слабый";
+        }
+
+        async function scanNetworks() {
+            if (scanInProgress) return;
+
+            scanInProgress = true;
+            selectedNetwork = null;
+
+            const button = document.getElementById("scanButton");
+            const list = document.getElementById("networkList");
+
+            button.disabled = true;
+            button.textContent = "Поиск...";
+            document.getElementById("connectButton").disabled = true;
+            document.getElementById("passwordBox").classList.remove("visible");
+
+            list.innerHTML = '<div class="placeholder">Идёт поиск Wi-Fi сетей...</div>';
+
+            showMessage("wifiMessage", "");
+
+            try {
+                const data = await apiRequest("/api/scan");
+
+                if (!data.success) {
+                    throw new Error(data.error || "Ошибка поиска");
+                }
+
+                list.innerHTML = "";
+
+                const networks = data.networks || [];
+
+                if (networks.length === 0) {
+                    list.innerHTML =
+                        '<div class="placeholder">Сети не найдены</div>';
+                    return;
+                }
+
+                networks.sort((a, b) => b.rssi - a.rssi);
+
+                networks.forEach(network => {
+                    if (!network.ssid) return;
+
+                    const item = document.createElement("div");
+                    item.className = "network";
+
+                    const name = document.createElement("div");
+                    name.className = "network-name";
+                    name.textContent = network.ssid;
+
+                    const meta = document.createElement("div");
+                    meta.className = "network-meta";
+
+                    meta.textContent =
+                        (network.secure ? "🔒 " : "🔓 ") +
+                        network.rssi + " dBm · " +
+                        signalLabel(network.rssi);
+
+                    item.appendChild(name);
+                    item.appendChild(meta);
+
+                    item.addEventListener("click", () => {
+                        selectNetwork(network, item);
+                    });
+
+                    list.appendChild(item);
+                });
+
+                showMessage(
+                    "wifiMessage",
+                    "Найдено сетей: " + networks.length,
+                    "success"
+                );
+
+            } catch (error) {
+                list.innerHTML =
+                    '<div class="placeholder">Не удалось найти сети</div>';
+
+                showMessage("wifiMessage", error.message, "error");
+
+            } finally {
+                scanInProgress = false;
+                button.disabled = false;
+                button.textContent = "Найти сети";
+            }
+        }
+
+        function selectNetwork(network, element) {
+            selectedNetwork = network;
+
+            document.querySelectorAll(".network").forEach(item => {
+                item.classList.remove("selected");
+            });
+
+            element.classList.add("selected");
+
+            const passwordBox = document.getElementById("passwordBox");
+            const passwordInput = document.getElementById("wifiPassword");
+
+            if (network.secure) {
+                passwordBox.classList.add("visible");
+                passwordInput.focus();
+            } else {
+                passwordBox.classList.remove("visible");
+                passwordInput.value = "";
+            }
+
+            document.getElementById("connectButton").disabled = false;
+
+            showMessage(
+                "wifiMessage",
+                "Выбрана сеть: " + network.ssid
+            );
+        }
+
+        async function connectWiFi() {
+            if (!selectedNetwork) return;
+
+            const button = document.getElementById("connectButton");
+            const password = document.getElementById("wifiPassword").value;
+
+            if (selectedNetwork.secure && !password) {
+                showMessage("wifiMessage", "Введи пароль сети", "error");
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = "Подключение...";
+
+            showMessage(
+                "wifiMessage",
+                "Сохраняем настройки и подключаемся..."
+            );
+
+            try {
+                const body = new URLSearchParams();
+
+                body.set("ssid", selectedNetwork.ssid);
+                body.set("password", password);
+
+                await apiRequest("/api/settings", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded"
+                    },
+                    body
+                });
+
+                showMessage(
+                    "wifiMessage",
+                    "Подключение успешно. Обнови страницу по новому IP.",
+                    "success"
+                );
+
+                await refreshStatus();
+
+            } catch (error) {
+                showMessage(
+                    "wifiMessage",
+                    error.message,
+                    "error"
+                );
+
+            } finally {
+                button.disabled = false;
+                button.textContent = "Подключиться";
+            }
+        }
+
+        refreshStatus();
+        setInterval(refreshStatus, 3000);
+    </script>
+</body>
+
+</html>

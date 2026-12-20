@@ -155,6 +155,27 @@ void CameraManager::returnFrame(camera_fb_t *frame)
 
 void CameraManager::setFlash(uint8_t brightness)
 {
+    if (brightness == 0)
+    {
+        ledcWrite(FLASH_LED_PIN, 0);
+        ledcDetach(FLASH_LED_PIN);
+        pinMode(FLASH_LED_PIN, OUTPUT);
+        digitalWrite(FLASH_LED_PIN, LOW);
+
+        _flashBrightness = 0;
+        return;
+    }
+
+    if (!ledcAttach(FLASH_LED_PIN, 5000, 8))
+    {
+        Serial.println("[CAMERA] Failed to attach flash PWM");
+        return;
+    }
+
+    ledcWrite(FLASH_LED_PIN, brightness);
+    _flashBrightness = brightness;
+}
+{
     _flashBrightness = brightness;
 
     if (brightness == 0)
