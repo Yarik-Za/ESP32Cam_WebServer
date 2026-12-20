@@ -1,12 +1,9 @@
+
 #include <Arduino.h>
 #include "camera_manager.h"
 #include "config.h"
 
 CameraManager cameraManager;
-
-// =====================================================
-// Формирование конфигурации камеры AI Thinker ESP32-CAM
-// =====================================================
 
 camera_config_t CameraManager::createCameraConfig()
 {
@@ -48,10 +45,6 @@ camera_config_t CameraManager::createCameraConfig()
 
     return config;
 }
-
-// =====================================================
-// Инициализация камеры
-// =====================================================
 
 bool CameraManager::begin()
 {
@@ -98,10 +91,6 @@ bool CameraManager::begin()
     return true;
 }
 
-// =====================================================
-// Состояние камеры
-// =====================================================
-
 bool CameraManager::isReady() const
 {
     return _initialized;
@@ -127,10 +116,6 @@ bool CameraManager::isStreaming() const
     return _streaming && _initialized;
 }
 
-// =====================================================
-// Получение и освобождение кадров
-// =====================================================
-
 camera_fb_t *CameraManager::getFrame()
 {
     if (!isStreaming())
@@ -149,16 +134,13 @@ void CameraManager::returnFrame(camera_fb_t *frame)
     }
 }
 
-// =====================================================
-// Управление вспышкой
-// =====================================================
-
 void CameraManager::setFlash(uint8_t brightness)
 {
     if (brightness == 0)
     {
         ledcWrite(FLASH_LED_PIN, 0);
         ledcDetach(FLASH_LED_PIN);
+
         pinMode(FLASH_LED_PIN, OUTPUT);
         digitalWrite(FLASH_LED_PIN, LOW);
 
@@ -175,27 +157,11 @@ void CameraManager::setFlash(uint8_t brightness)
     ledcWrite(FLASH_LED_PIN, brightness);
     _flashBrightness = brightness;
 }
-{
-    _flashBrightness = brightness;
-
-    if (brightness == 0)
-    {
-        digitalWrite(FLASH_LED_PIN, LOW);
-        return;
-    }
-
-    ledcAttach(FLASH_LED_PIN, 5000, 8);
-    ledcWrite(FLASH_LED_PIN, brightness);
-}
 
 uint8_t CameraManager::getFlash() const
 {
     return _flashBrightness;
 }
-
-// =====================================================
-// Настройка разрешения
-// =====================================================
 
 bool CameraManager::setFrameSize(framesize_t frameSize)
 {
@@ -225,10 +191,6 @@ framesize_t CameraManager::getFrameSize() const
 {
     return _frameSize;
 }
-
-// =====================================================
-// Настройка качества JPEG
-// =====================================================
 
 bool CameraManager::setQuality(uint8_t quality)
 {

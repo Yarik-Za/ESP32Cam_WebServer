@@ -66,7 +66,6 @@ void WiFiManager::loop()
         if (connectionNotificationPending &&
             millis() - lastNotificationAttempt >= NOTIFICATION_RETRY_MS)
         {
-
             lastNotificationAttempt = millis();
 
             String message;
@@ -75,7 +74,7 @@ void WiFiManager::loop()
             message += "Network: " + WiFi.SSID() + "\n";
             message += "Local IP: " + WiFi.localIP().toString() + "\n";
             message += "Web panel: http://" + WiFi.localIP().toString() + "\n";
-            message += "Camera: " + String("ready to check");
+            message += "Camera: ready to check";
 
             if (telegramBot.sendMessage(message))
             {
@@ -150,14 +149,22 @@ bool WiFiManager::saveCredentials(
     }
 
     size_t writtenSSID = preferences.putString(
-        WIFI_NVS_SSID_KEY, ssid);
+        WIFI_NVS_SSID_KEY,
+        ssid);
 
     size_t writtenPassword = preferences.putString(
-        WIFI_NVS_PASS_KEY, password);
+        WIFI_NVS_PASS_KEY,
+        password);
+
+    bool ssidSaved = writtenSSID == ssid.length();
+
+    bool passwordSaved = password.isEmpty()
+                             ? preferences.isKey(WIFI_NVS_PASS_KEY)
+                             : writtenPassword == password.length();
 
     preferences.end();
 
-    if (writtenSSID == 0 || writtenPassword == 0)
+    if (!ssidSaved || !passwordSaved)
     {
         Serial.println("[WIFI] Failed to save credentials.");
         return false;
