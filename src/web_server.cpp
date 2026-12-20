@@ -1,4 +1,3 @@
-
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -6,6 +5,7 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <errno.h>
+#include <math.h>
 
 #include "web_server.h"
 #include "camera_manager.h"
@@ -21,6 +21,13 @@ namespace
 
     const char *STREAM_BOUNDARY = "frame";
     bool filesystemReady = false;
+
+    // Состояние ориентации OV2640.
+    bool horizontalMirror = false;
+    bool verticalFlip = false;
+
+    // Независимый жёсткий предел яркости вспышки.
+    constexpr int SAFE_FLASH_MAX_BRIGHTNESS = 50;
 
     String jsonBool(bool value)
     {
@@ -137,16 +144,12 @@ namespace
 
     bool isStreamRequest(const String &request)
     {
-        // Поддерживаем оба варианта:
-        // GET /stream HTTP/1.1
-        // GET /stream?t=123456 HTTP/1.1
         return request.startsWith("GET /stream ") ||
                request.startsWith("GET /stream?");
     }
 
     void processStream()
     {
-        // Принимаем новое подключение, если старое отсутствует.
         if (!streamClient || !streamClient.connected())
         {
             streamClient.stop();
@@ -160,7 +163,6 @@ namespace
                 String request = newClient.readStringUntil('\n');
                 request.trim();
 
-                // Читаем и пропускаем HTTP-заголовки.
                 while (newClient.connected())
                 {
                     String line = newClient.readStringUntil('\n');
@@ -359,6 +361,8 @@ void WebServerManager::handleStream()
 
 void WebServerManager::handleStatus()
 {
+    const float chipTemperature = temperatureRead();
+
     String json = "{";
     json += "\"connected\":" + jsonBool(wifiManager.isConnected()) + ",";
     json += "\"configMode\":" + jsonBool(wifiManager.isConfigMode()) + ",";
@@ -368,7 +372,20 @@ void WebServerManager::handleStatus()
     json += "\"streaming\":" + jsonBool(cameraManager.isStreaming()) + ",";
     json += "\"flash\":" + String(cameraManager.getFlash()) + ",";
     json += "\"quality\":" + String(cameraManager.getQuality()) + ",";
-    json += "\"frameSize\":" + String(static_cast<int>(cameraManager.getFrameSize()));
+    json += "\"frameSize\":" + String(static_cast<int>(cameraManager.getFrameSize())) + ",";
+    json += "\"hmirror\":" + jsonBool(horizontalMirror) + ",";
+    json += "\"vflip\":" + jsonBool(verticalFlip) + ",";
+    json += "\"temperature\":";
+
+    if (isfinite(chipTemperature))
+    {
+        json += String(chipTemperature, 1);
+    }
+    else
+    {
+        json += "null";
+    }
+
     json += "}";
 
     sendJson(200, json);
@@ -416,9 +433,9 @@ void WebServerManager::handleFlash()
     int brightness = 0;
 
     if (!parseInteger(_server.arg("brightness"), brightness) ||
-        brightness < 0 || brightness > FLASH_MAX_BRIGHTNESS)
+        brightness < 0 || brightness > SAFE_FLASH_MAX_BRIGHTNESS)
     {
-        sendJson(400, "{\"success\":false,\"error\":\"Invalid brightness\"}");
+        sendJson(400, "{\"success\":false,\"error\":\"Brightness must be between 0 and 50\"}");
         return;
     }
 
@@ -436,9 +453,13 @@ void WebServerManager::handleSettings()
     const bool hasQuality = _server.hasArg("quality");
     const bool hasFrameSize = _server.hasArg("frame_size");
     const bool hasSSID = _server.hasArg("ssid");
+    const bool hasHMirror = _server.hasArg("hmirror");
+    const bool hasVFlip = _server.hasArg("vflip");
 
     int quality = cameraManager.getQuality();
     int frameSize = static_cast<int>(cameraManager.getFrameSize());
+    int hMirror = horizontalMirror ? 1 : 0;
+    int vFlip = verticalFlip ? 1 : 0;
 
     if (hasQuality)
     {
@@ -456,6 +477,26 @@ void WebServerManager::handleSettings()
             frameSize < FRAMESIZE_QQVGA || frameSize > FRAMESIZE_UXGA)
         {
             sendJson(400, "{\"success\":false,\"error\":\"Invalid frame size\"}");
+            return;
+        }
+    }
+
+    if (hasHMirror)
+    {
+        if (!parseInteger(_server.arg("hmirror"), hMirror) ||
+            (hMirror != 0 && hMirror != 1))
+        {
+            sendJson(400, "{\"success\":false,\"error\":\"Invalid horizontal mirror value\"}");
+            return;
+        }
+    }
+
+    if (hasVFlip)
+    {
+        if (!parseInteger(_server.arg("vflip"), vFlip) ||
+            (vFlip != 0 && vFlip != 1))
+        {
+            sendJson(400, "{\"success\":false,\"error\":\"Invalid vertical flip value\"}");
             return;
         }
     }
@@ -484,6 +525,32 @@ void WebServerManager::handleSettings()
 
         sendJson(500, "{\"success\":false,\"error\":\"Failed to apply frame size\"}");
         return;
+    }
+
+    if (hasHMirror || hasVFlip)
+    {
+        sensor_t *sensor = esp_camera_sensor_get();
+
+        if (sensor == nullptr)
+        {
+            sendJson(500, "{\"success\":false,\"error\":\"Camera sensor unavailable\"}");
+            return;
+        }
+
+        if (hasHMirror && sensor->set_hmirror(sensor, hMirror) != 0)
+        {
+            sendJson(500, "{\"success\":false,\"error\":\"Failed to set horizontal mirror\"}");
+            return;
+        }
+
+        if (hasVFlip && sensor->set_vflip(sensor, vFlip) != 0)
+        {
+            sendJson(500, "{\"success\":false,\"error\":\"Failed to set vertical flip\"}");
+            return;
+        }
+
+        horizontalMirror = hMirror != 0;
+        verticalFlip = vFlip != 0;
     }
 
     if (hasSSID)

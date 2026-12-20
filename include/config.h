@@ -89,7 +89,7 @@ constexpr uint16_t WEB_SERVER_PORT = 80;
 
 constexpr uint8_t FLASH_LED_PIN = 4;
 constexpr uint8_t FLASH_DEFAULT_BRIGHTNESS = 0;
-constexpr uint8_t FLASH_MAX_BRIGHTNESS = 255;
+constexpr uint8_t FLASH_MAX_BRIGHTNESS = 50;
 
 // -----------------------------------------------------
 // Параметры изображения
