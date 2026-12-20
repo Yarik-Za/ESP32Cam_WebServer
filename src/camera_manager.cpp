@@ -181,39 +181,6 @@ bool CameraManager::isStreaming() const
 {
     return _streaming && _initialized;
 }
-{
-    return _initialized;
-}
-
-void CameraManager::startStream()
-{
-    if (!_initialized) {
-        Serial.println("[CAMERA] Cannot start stream: camera is not initialized");
-        return;
-    }
-
-    if (_streaming) {
-        return;
-    }
-
-    _streaming = true;
-    Serial.println("[CAMERA] Stream enabled");
-}
-
-void CameraManager::stopStream()
-{
-    if (!_streaming) {
-        return;
-    }
-
-    _streaming = false;
-    Serial.println("[CAMERA] Stream disabled");
-}
-
-bool CameraManager::isStreaming() const
-{
-    return _streaming && _initialized;
-}
 
 camera_fb_t *CameraManager::getFrame()
 {
