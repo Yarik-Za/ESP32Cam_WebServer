@@ -32,6 +32,7 @@ public:
     bool getVerticalFlip() const;
 
 private:
+    bool _available = false;
     bool _initialized = false;
     bool _streaming = false;
     bool _flashPwmAttached = false;
