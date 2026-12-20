@@ -9,7 +9,6 @@ ESP32Cam_WebServer/
 │   ├── web_server.h
 │   └── wifi_manager.h
 ├── src/
-│   ├── main.cpp
 │   ├── camera_manager.cpp
 │   ├── telegram_bot.cpp
 │   ├── web_server.cpp

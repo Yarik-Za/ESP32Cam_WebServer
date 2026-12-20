@@ -197,7 +197,7 @@ bool TelegramBotManager::sendMessage(const String &message)
         return false;
     }
 
-    return sendMessageTo(TELEGRAM_CHAT_ID, message);
+    return sendMessageTo(Secrets::TELEGRAM_CHAT_ID, message);
 }
 
 bool TelegramBotManager::sendMessageTo(
