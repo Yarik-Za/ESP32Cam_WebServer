@@ -1,3 +1,4 @@
+
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -31,22 +32,37 @@ namespace
         String result;
         result.reserve(value.length() + 8);
 
-        for (size_t i = 0; i < value.length(); i++) {
+        for (size_t i = 0; i < value.length(); i++)
+        {
             const char c = value[i];
 
-            switch (c) {
-                case '"':  result += "\\\""; break;
-                case '\\': result += "\\\\"; break;
-                case '\n': result += "\\n"; break;
-                case '\r': result += "\\r"; break;
-                case '\t': result += "\\t"; break;
-                default:
-                    if (static_cast<uint8_t>(c) < 0x20) {
-                        result += ' ';
-                    } else {
-                        result += c;
-                    }
-                    break;
+            switch (c)
+            {
+            case '"':
+                result += "\\\"";
+                break;
+            case '\\':
+                result += "\\\\";
+                break;
+            case '\n':
+                result += "\\n";
+                break;
+            case '\r':
+                result += "\\r";
+                break;
+            case '\t':
+                result += "\\t";
+                break;
+            default:
+                if (static_cast<uint8_t>(c) < 0x20)
+                {
+                    result += ' ';
+                }
+                else
+                {
+                    result += c;
+                }
+                break;
             }
         }
 
@@ -55,19 +71,24 @@ namespace
 
     bool parseInteger(const String &value, int &result)
     {
-        if (value.isEmpty()) {
+        if (value.isEmpty())
+        {
             return false;
         }
 
-        for (size_t i = 0; i < value.length(); i++) {
-            if (i == 0 && value[i] == '-') {
-                if (value.length() == 1) {
+        for (size_t i = 0; i < value.length(); i++)
+        {
+            if (i == 0 && value[i] == '-')
+            {
+                if (value.length() == 1)
+                {
                     return false;
                 }
                 continue;
             }
 
-            if (value[i] < '0' || value[i] > '9') {
+            if (value[i] < '0' || value[i] > '9')
+            {
                 return false;
             }
         }
@@ -77,7 +98,8 @@ namespace
         const long parsed = strtol(value.c_str(), &end, 10);
 
         if (errno == ERANGE || end == value.c_str() || *end != '\0' ||
-            parsed < INT_MIN || parsed > INT_MAX) {
+            parsed < INT_MIN || parsed > INT_MAX)
+        {
             return false;
         }
 
@@ -89,10 +111,13 @@ namespace
     {
         size_t totalWritten = 0;
 
-        while (totalWritten < length && client.connected()) {
-            const size_t written = client.write(data + totalWritten, length - totalWritten);
+        while (totalWritten < length && client.connected())
+        {
+            const size_t written =
+                client.write(data + totalWritten, length - totalWritten);
 
-            if (written == 0) {
+            if (written == 0)
+            {
                 return false;
             }
 
@@ -110,28 +135,46 @@ namespace
             value.length());
     }
 
+    bool isStreamRequest(const String &request)
+    {
+        // Поддерживаем оба варианта:
+        // GET /stream HTTP/1.1
+        // GET /stream?t=123456 HTTP/1.1
+        return request.startsWith("GET /stream ") ||
+               request.startsWith("GET /stream?");
+    }
+
     void processStream()
     {
-        if (!streamClient || !streamClient.connected()) {
+        // Принимаем новое подключение, если старое отсутствует.
+        if (!streamClient || !streamClient.connected())
+        {
             streamClient.stop();
 
             WiFiClient newClient = streamServer.accept();
 
-            if (newClient) {
+            if (newClient)
+            {
                 newClient.setTimeout(1000);
 
                 String request = newClient.readStringUntil('\n');
                 request.trim();
 
-                while (newClient.connected()) {
+                // Читаем и пропускаем HTTP-заголовки.
+                while (newClient.connected())
+                {
                     String line = newClient.readStringUntil('\n');
 
-                    if (line == "\r" || line.length() == 0) {
+                    if (line == "\r" || line.length() == 0)
+                    {
                         break;
                     }
                 }
 
-                if (request.startsWith("GET /stream ")) {
+                if (isStreamRequest(request))
+                {
+                    Serial.printf("[STREAM] Client connected: %s\n", request.c_str());
+
                     streamClient = newClient;
                     streamClient.setTimeout(1000);
 
@@ -142,34 +185,49 @@ namespace
                         "Pragma: no-cache\r\n"
                         "Connection: close\r\n"
                         "Content-Type: multipart/x-mixed-replace; boundary=";
+
                     response += STREAM_BOUNDARY;
                     response += "\r\n\r\n";
 
-                    if (!writeAll(streamClient, response)) {
+                    if (!writeAll(streamClient, response))
+                    {
+                        Serial.println("[STREAM] Failed to send HTTP response.");
                         streamClient.stop();
                         return;
                     }
-                } else {
+
+                    Serial.println("[STREAM] MJPEG response started.");
+                }
+                else
+                {
+                    Serial.printf("[STREAM] Rejected request: %s\n", request.c_str());
+
                     newClient.print(
                         "HTTP/1.1 404 Not Found\r\n"
-                        "Connection: close\r\n\r\n");
+                        "Connection: close\r\n"
+                        "Content-Length: 0\r\n\r\n");
+
                     newClient.stop();
                 }
             }
         }
 
-        if (!streamClient || !streamClient.connected()) {
+        if (!streamClient || !streamClient.connected())
+        {
             return;
         }
 
-        if (!cameraManager.isStreaming()) {
+        if (!cameraManager.isStreaming())
+        {
+            Serial.println("[STREAM] Camera streaming is disabled.");
             streamClient.stop();
             return;
         }
 
         camera_fb_t *frame = cameraManager.getFrame();
 
-        if (frame == nullptr) {
+        if (frame == nullptr)
+        {
             return;
         }
 
@@ -182,15 +240,19 @@ namespace
         header += "\r\n\r\n";
 
         const bool headerWritten = writeAll(streamClient, header);
+
         const bool frameWritten = headerWritten &&
-            writeAll(streamClient, frame->buf, frame->len);
+                                  writeAll(streamClient, frame->buf, frame->len);
+
         const bool trailerWritten = frameWritten &&
-            writeAll(streamClient, String("\r\n"));
+                                    writeAll(streamClient, String("\r\n"));
 
         cameraManager.returnFrame(frame);
 
         if (!headerWritten || !frameWritten || !trailerWritten ||
-            !streamClient.connected()) {
+            !streamClient.connected())
+        {
+            Serial.println("[STREAM] Client disconnected or frame transmission failed.");
             streamClient.stop();
         }
     }
@@ -206,21 +268,33 @@ void WebServerManager::begin()
         10,
         "storage");
 
-    if (filesystemReady) {
+    if (filesystemReady)
+    {
         Serial.println("[WEB] LittleFS mounted.");
-    } else {
+    }
+    else
+    {
         Serial.println("[WEB] LittleFS mount failed.");
     }
 
-    _server.on(WEB_ROOT_PATH, HTTP_GET, [this]() { handleRoot(); });
-    _server.on(WEB_STREAM_PATH, HTTP_GET, [this]() { handleStream(); });
-    _server.on(WEB_STATUS_PATH, HTTP_GET, [this]() { handleStatus(); });
-    _server.on(WEB_START_PATH, HTTP_POST, [this]() { handleStart(); });
-    _server.on(WEB_STOP_PATH, HTTP_POST, [this]() { handleStop(); });
-    _server.on(WEB_FLASH_PATH, HTTP_POST, [this]() { handleFlash(); });
-    _server.on(WEB_SETTINGS_PATH, HTTP_POST, [this]() { handleSettings(); });
-    _server.on("/api/scan", HTTP_GET, [this]() { handleScan(); });
-    _server.onNotFound([this]() { handleNotFound(); });
+    _server.on(WEB_ROOT_PATH, HTTP_GET, [this]()
+               { handleRoot(); });
+    _server.on(WEB_STREAM_PATH, HTTP_GET, [this]()
+               { handleStream(); });
+    _server.on(WEB_STATUS_PATH, HTTP_GET, [this]()
+               { handleStatus(); });
+    _server.on(WEB_START_PATH, HTTP_POST, [this]()
+               { handleStart(); });
+    _server.on(WEB_STOP_PATH, HTTP_POST, [this]()
+               { handleStop(); });
+    _server.on(WEB_FLASH_PATH, HTTP_POST, [this]()
+               { handleFlash(); });
+    _server.on(WEB_SETTINGS_PATH, HTTP_POST, [this]()
+               { handleSettings(); });
+    _server.on("/api/scan", HTTP_GET, [this]()
+               { handleScan(); });
+    _server.onNotFound([this]()
+                       { handleNotFound(); });
 
     _server.begin();
     streamServer.begin();
@@ -238,16 +312,19 @@ void WebServerManager::loop()
 
 void WebServerManager::handleRoot()
 {
-    if (filesystemReady && LittleFS.exists(FILESYSTEM_INDEX_FILE)) {
+    if (filesystemReady && LittleFS.exists(FILESYSTEM_INDEX_FILE))
+    {
         File file = LittleFS.open(FILESYSTEM_INDEX_FILE, "r");
 
-        if (file && file.size() > 0) {
+        if (file && file.size() > 0)
+        {
             _server.streamFile(file, "text/html");
             file.close();
             return;
         }
 
-        if (file) {
+        if (file)
+        {
             file.close();
         }
     }
@@ -269,7 +346,8 @@ void WebServerManager::handleStream()
 {
     const String ip = wifiManager.getIP();
 
-    if (ip.isEmpty()) {
+    if (ip.isEmpty())
+    {
         sendJson(503, "{\"success\":false,\"error\":\"Wi-Fi unavailable\"}");
         return;
     }
@@ -298,14 +376,16 @@ void WebServerManager::handleStatus()
 
 void WebServerManager::handleStart()
 {
-    if (!cameraManager.isReady()) {
+    if (!cameraManager.isReady())
+    {
         sendJson(503, "{\"success\":false,\"error\":\"Camera is not ready\"}");
         return;
     }
 
     cameraManager.startStream();
 
-    if (!cameraManager.isStreaming()) {
+    if (!cameraManager.isStreaming())
+    {
         sendJson(500, "{\"success\":false,\"error\":\"Failed to start camera stream\"}");
         return;
     }
@@ -317,7 +397,8 @@ void WebServerManager::handleStop()
 {
     cameraManager.stopStream();
 
-    if (streamClient) {
+    if (streamClient)
+    {
         streamClient.stop();
     }
 
@@ -326,7 +407,8 @@ void WebServerManager::handleStop()
 
 void WebServerManager::handleFlash()
 {
-    if (!_server.hasArg("brightness")) {
+    if (!_server.hasArg("brightness"))
+    {
         sendJson(400, "{\"success\":false,\"error\":\"Missing brightness\"}");
         return;
     }
@@ -334,12 +416,14 @@ void WebServerManager::handleFlash()
     int brightness = 0;
 
     if (!parseInteger(_server.arg("brightness"), brightness) ||
-        brightness < 0 || brightness > FLASH_MAX_BRIGHTNESS) {
+        brightness < 0 || brightness > FLASH_MAX_BRIGHTNESS)
+    {
         sendJson(400, "{\"success\":false,\"error\":\"Invalid brightness\"}");
         return;
     }
 
-    if (!cameraManager.setFlash(static_cast<uint8_t>(brightness))) {
+    if (!cameraManager.setFlash(static_cast<uint8_t>(brightness)))
+    {
         sendJson(500, "{\"success\":false,\"error\":\"Failed to set flash brightness\"}");
         return;
     }
@@ -356,37 +440,45 @@ void WebServerManager::handleSettings()
     int quality = cameraManager.getQuality();
     int frameSize = static_cast<int>(cameraManager.getFrameSize());
 
-    if (hasQuality) {
+    if (hasQuality)
+    {
         if (!parseInteger(_server.arg("quality"), quality) ||
-            quality < CAMERA_MIN_QUALITY || quality > CAMERA_MAX_QUALITY) {
+            quality < CAMERA_MIN_QUALITY || quality > CAMERA_MAX_QUALITY)
+        {
             sendJson(400, "{\"success\":false,\"error\":\"Invalid JPEG quality\"}");
             return;
         }
     }
 
-    if (hasFrameSize) {
+    if (hasFrameSize)
+    {
         if (!parseInteger(_server.arg("frame_size"), frameSize) ||
-            frameSize < FRAMESIZE_QQVGA || frameSize > FRAMESIZE_UXGA) {
+            frameSize < FRAMESIZE_QQVGA || frameSize > FRAMESIZE_UXGA)
+        {
             sendJson(400, "{\"success\":false,\"error\":\"Invalid frame size\"}");
             return;
         }
     }
 
-    if (hasSSID && _server.arg("ssid").isEmpty()) {
+    if (hasSSID && _server.arg("ssid").isEmpty())
+    {
         sendJson(400, "{\"success\":false,\"error\":\"SSID cannot be empty\"}");
         return;
     }
 
     const uint8_t oldQuality = cameraManager.getQuality();
 
-    if (hasQuality && !cameraManager.setQuality(static_cast<uint8_t>(quality))) {
+    if (hasQuality && !cameraManager.setQuality(static_cast<uint8_t>(quality)))
+    {
         sendJson(500, "{\"success\":false,\"error\":\"Failed to apply JPEG quality\"}");
         return;
     }
 
     if (hasFrameSize &&
-        !cameraManager.setFrameSize(static_cast<framesize_t>(frameSize))) {
-        if (hasQuality && !cameraManager.setQuality(oldQuality)) {
+        !cameraManager.setFrameSize(static_cast<framesize_t>(frameSize)))
+    {
+        if (hasQuality && !cameraManager.setQuality(oldQuality))
+        {
             Serial.println("[WEB] WARNING: Failed to restore previous JPEG quality.");
         }
 
@@ -394,19 +486,19 @@ void WebServerManager::handleSettings()
         return;
     }
 
-    if (hasSSID) {
+    if (hasSSID)
+    {
         const String ssid = _server.arg("ssid");
         const String password = _server.arg("password");
 
-        if (!wifiManager.saveCredentials(ssid, password)) {
+        if (!wifiManager.saveCredentials(ssid, password))
+        {
             sendJson(
                 400,
                 "{\"success\":false,\"error\":\"Wi-Fi connection failed. Previous credentials were preserved.\"}");
             return;
         }
 
-        // Wi-Fi manager disables the setup AP on the next loop,
-        // after this HTTP response has been sent.
         sendJson(200, "{\"success\":true,\"wifiConnected\":true}");
         return;
     }
@@ -421,7 +513,8 @@ void WebServerManager::handleScan()
 
     const int networkCount = WiFi.scanNetworks(false, true);
 
-    if (networkCount < 0) {
+    if (networkCount < 0)
+    {
         WiFi.scanDelete();
         sendJson(500, "{\"success\":false,\"error\":\"Wi-Fi scan failed\"}");
         return;
@@ -431,14 +524,17 @@ void WebServerManager::handleScan()
     bool firstNetwork = true;
     int visibleNetworkCount = 0;
 
-    for (int i = 0; i < networkCount; i++) {
+    for (int i = 0; i < networkCount; i++)
+    {
         const String ssid = WiFi.SSID(i);
 
-        if (ssid.isEmpty()) {
+        if (ssid.isEmpty())
+        {
             continue;
         }
 
-        if (!firstNetwork) {
+        if (!firstNetwork)
+        {
             json += ",";
         }
 
@@ -449,7 +545,7 @@ void WebServerManager::handleScan()
         json += "\"ssid\":\"" + jsonEscape(ssid) + "\",";
         json += "\"rssi\":" + String(WiFi.RSSI(i)) + ",";
         json += "\"secure\":" +
-            jsonBool(WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+                jsonBool(WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
         json += "}";
     }
 
