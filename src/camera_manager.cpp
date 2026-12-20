@@ -49,11 +49,12 @@ camera_config_t CameraManager::createCameraConfig()
 
 bool CameraManager::begin()
 {
-    if (_initialized) {
+    if (_available)
+    {
         return true;
     }
 
-    Serial.println("[CAMERA] Initializing OV2640...");
+    Serial.println("[CAMERA] Preparing camera manager...");
 
     pinMode(FLASH_LED_PIN, OUTPUT);
     digitalWrite(FLASH_LED_PIN, LOW);
@@ -61,49 +62,125 @@ bool CameraManager::begin()
     _flashBrightness = 0;
     _flashPwmAttached = false;
     _streaming = false;
+    _initialized = false;
 
-    camera_config_t config = createCameraConfig();
-    const esp_err_t result = esp_camera_init(&config);
+    _available = true;
 
-    if (result != ESP_OK) {
-        Serial.printf("[CAMERA] Initialization failed: 0x%x\n", result);
-        _initialized = false;
-        return false;
-    }
-
-    sensor_t *sensor = esp_camera_sensor_get();
-
-    if (sensor == nullptr) {
-        Serial.println("[CAMERA] Sensor handle is unavailable.");
-        esp_camera_deinit();
-        _initialized = false;
-        return false;
-    }
-
-    if (sensor->set_framesize(sensor, _frameSize) != 0) {
-        Serial.println("[CAMERA] Failed to set initial frame size.");
-        esp_camera_deinit();
-        _initialized = false;
-        return false;
-    }
-
-    if (sensor->set_quality(sensor, _quality) != 0) {
-        Serial.println("[CAMERA] Failed to set initial JPEG quality.");
-        esp_camera_deinit();
-        _initialized = false;
-        return false;
-    }
-
-    _initialized = true;
-    _streaming = false;
-
-    Serial.println("[CAMERA] OV2640 initialized successfully");
+    Serial.println("[CAMERA] Manager ready. Sensor initialization deferred.");
     Serial.printf("[CAMERA] PSRAM: %s\n", psramFound() ? "available" : "not available");
 
     return true;
 }
 
+bool CameraManager::initializeCamera()
+{
+    if (_initialized)
+    {
+        return true;
+    }
+
+    Serial.println("[CAMERA] Initializing OV2640...");
+
+    camera_config_t config = createCameraConfig();
+    const esp_err_t result = esp_camera_init(&config);
+
+    if (result != ESP_OK)
+    {
+        Serial.printf("[CAMERA] Initialization failed: 0x%x\n", result);
+        return false;
+    }
+
+    sensor_t *sensor = esp_camera_sensor_get();
+
+    if (sensor == nullptr)
+    {
+        Serial.println("[CAMERA] Sensor handle is unavailable.");
+        esp_camera_deinit();
+        return false;
+    }
+
+    if (sensor->set_framesize(sensor, _frameSize) != 0 ||
+        sensor->set_quality(sensor, _quality) != 0 ||
+        sensor->set_hmirror(sensor, _horizontalMirror ? 1 : 0) != 0 ||
+        sensor->set_vflip(sensor, _verticalFlip ? 1 : 0) != 0)
+    {
+
+        Serial.println("[CAMERA] Failed to apply camera settings.");
+        esp_camera_deinit();
+        return false;
+    }
+
+    _initialized = true;
+
+    Serial.println("[CAMERA] OV2640 initialized successfully");
+
+    return true;
+}
+
+void CameraManager::deinitializeCamera()
+{
+    if (!_initialized)
+    {
+        return;
+    }
+
+    Serial.println("[CAMERA] Deinitializing OV2640...");
+
+    const esp_err_t result = esp_camera_deinit();
+
+    if (result == ESP_OK)
+    {
+        _initialized = false;
+        Serial.println("[CAMERA] OV2640 deinitialized.");
+    }
+    else
+    {
+        Serial.printf("[CAMERA] Deinitialization failed: 0x%x\n", result);
+    }
+}
+
 bool CameraManager::isReady() const
+{
+    return _available;
+}
+
+void CameraManager::startStream()
+{
+    if (!_available)
+    {
+        Serial.println("[CAMERA] Cannot start stream: manager is unavailable");
+        return;
+    }
+
+    if (_streaming)
+    {
+        return;
+    }
+
+    if (!initializeCamera())
+    {
+        Serial.println("[CAMERA] Stream start failed.");
+        return;
+    }
+
+    _streaming = true;
+
+    Serial.println("[CAMERA] Stream enabled");
+}
+
+void CameraManager::stopStream()
+{
+    _streaming = false;
+
+    deinitializeCamera();
+
+    Serial.println("[CAMERA] Stream disabled");
+}
+
+bool CameraManager::isStreaming() const
+{
+    return _streaming && _initialized;
+}
 {
     return _initialized;
 }
