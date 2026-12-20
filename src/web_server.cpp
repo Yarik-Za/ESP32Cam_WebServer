@@ -408,12 +408,12 @@ void WebServerManager::handleStart()
 
 void WebServerManager::handleStop()
 {
-    cameraManager.stopStream();
-
     if (streamClient)
     {
         streamClient.stop();
     }
+
+    cameraManager.stopStream();
 
     sendJson(200, "{\"success\":true,\"streaming\":false}");
 }
@@ -534,7 +534,7 @@ void WebServerManager::handleSettings()
         sendJson(500, "{\"success\":false,\"error\":\"Failed to set vertical flip\"}");
         return;
     }
-    
+
     if (hasSSID)
     {
         const String ssid = _server.arg("ssid");
