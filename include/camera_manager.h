@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <stdint.h>
@@ -17,7 +16,7 @@ public:
     camera_fb_t *getFrame();
     void returnFrame(camera_fb_t *frame);
 
-    void setFlash(uint8_t brightness);
+    bool setFlash(uint8_t brightness);
     uint8_t getFlash() const;
 
     bool setFrameSize(framesize_t frameSize);

@@ -1,4 +1,3 @@
-
 #include <Arduino.h>
 
 #include "camera_manager.h"
@@ -37,8 +36,10 @@ camera_config_t CameraManager::createCameraConfig()
     config.frame_size = _frameSize;
     config.jpeg_quality = _quality;
 
-    config.fb_count = psramFound() ? 2 : 1;
-    config.fb_location = psramFound()
+    bool hasPsram = psramFound();
+
+    config.fb_count = hasPsram ? 2 : 1;
+    config.fb_location = hasPsram
                              ? CAMERA_FB_IN_PSRAM
                              : CAMERA_FB_IN_DRAM;
 
@@ -79,10 +80,31 @@ bool CameraManager::begin()
 
     sensor_t *sensor = esp_camera_sensor_get();
 
-    if (sensor != nullptr)
+    if (sensor == nullptr)
     {
-        sensor->set_framesize(sensor, _frameSize);
-        sensor->set_quality(sensor, _quality);
+        Serial.println("[CAMERA] Sensor handle is unavailable.");
+
+        esp_camera_deinit();
+        _initialized = false;
+        return false;
+    }
+
+    if (sensor->set_framesize(sensor, _frameSize) != 0)
+    {
+        Serial.println("[CAMERA] Failed to set initial frame size.");
+
+        esp_camera_deinit();
+        _initialized = false;
+        return false;
+    }
+
+    if (sensor->set_quality(sensor, _quality) != 0)
+    {
+        Serial.println("[CAMERA] Failed to set initial JPEG quality.");
+
+        esp_camera_deinit();
+        _initialized = false;
+        return false;
     }
 
     _initialized = true;
@@ -153,7 +175,7 @@ void CameraManager::returnFrame(camera_fb_t *frame)
     }
 }
 
-void CameraManager::setFlash(uint8_t brightness)
+bool CameraManager::setFlash(uint8_t brightness)
 {
     if (brightness == 0)
     {
@@ -168,16 +190,17 @@ void CameraManager::setFlash(uint8_t brightness)
         digitalWrite(FLASH_LED_PIN, LOW);
 
         _flashBrightness = 0;
-        return;
+        return true;
     }
 
     if (!_flashPwmAttached)
     {
-        // Channel 7 avoids the camera's LEDC channel 0.
+        // Канал 7 не пересекается с каналом 0 камеры.
         if (!ledcAttachChannel(FLASH_LED_PIN, 5000, 8, 7))
         {
             Serial.println("[CAMERA] Failed to attach flash PWM");
-            return;
+            digitalWrite(FLASH_LED_PIN, LOW);
+            return false;
         }
 
         _flashPwmAttached = true;
@@ -186,10 +209,16 @@ void CameraManager::setFlash(uint8_t brightness)
     if (!ledcWrite(FLASH_LED_PIN, brightness))
     {
         Serial.println("[CAMERA] Failed to set flash brightness");
-        return;
+
+        ledcWrite(FLASH_LED_PIN, 0);
+        digitalWrite(FLASH_LED_PIN, LOW);
+
+        _flashBrightness = 0;
+        return false;
     }
 
     _flashBrightness = brightness;
+    return true;
 }
 
 uint8_t CameraManager::getFlash() const
@@ -199,6 +228,12 @@ uint8_t CameraManager::getFlash() const
 
 bool CameraManager::setFrameSize(framesize_t frameSize)
 {
+    if (frameSize < FRAMESIZE_QQVGA ||
+        frameSize > FRAMESIZE_UXGA)
+    {
+        return false;
+    }
+
     if (!_initialized)
     {
         _frameSize = frameSize;

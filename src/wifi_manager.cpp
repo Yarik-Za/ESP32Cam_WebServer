@@ -1,9 +1,6 @@
-
 #include <Arduino.h>
 #include <WiFi.h>
 #include <Preferences.h>
-#include <nvs_flash.h>
-#include <esp_err.h>
 
 #include "wifi_manager.h"
 #include "config.h"
@@ -26,19 +23,6 @@ bool WiFiManager::begin()
     WiFi.persistent(false);
     WiFi.setAutoReconnect(true);
 
-    esp_err_t nvsResult = nvs_flash_init();
-
-    if (nvsResult != ESP_OK)
-    {
-        Serial.printf(
-            "[WIFI] NVS initialization error: %s (0x%x)\n",
-            esp_err_to_name(nvsResult),
-            nvsResult);
-
-        Serial.println(
-            "[WIFI] NVS was not erased. Check partition table or NVS state.");
-    }
-
     if (!loadCredentials())
     {
         Serial.println("[WIFI] No saved credentials.");
@@ -48,7 +32,6 @@ bool WiFiManager::begin()
 
     if (connectToWiFi())
     {
-        stopConfigAP();
         return true;
     }
 
@@ -84,12 +67,14 @@ void WiFiManager::loop()
         {
             lastNotificationAttempt = millis();
 
+            String ip = WiFi.localIP().toString();
+
             String message;
             message += "ESP32-CAM ONLINE\n\n";
             message += "Wi-Fi connection successful!\n";
             message += "Network: " + WiFi.SSID() + "\n";
-            message += "Local IP: " + WiFi.localIP().toString() + "\n";
-            message += "Web panel: http://" + WiFi.localIP().toString() + "\n";
+            message += "Local IP: " + ip + "\n";
+            message += "Web panel: http://" + ip + "\n";
             message += "Camera: ready to check";
 
             if (telegramBot.sendMessage(message))
@@ -166,11 +151,56 @@ bool WiFiManager::saveCredentials(
         return false;
     }
 
+    Serial.printf("[WIFI] Testing connection to %s", ssid.c_str());
+
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.disconnect(false, false);
+    delay(100);
+
+    WiFi.begin(ssid.c_str(), password.c_str());
+
+    uint32_t startedAt = millis();
+
+    while (WiFi.status() != WL_CONNECTED &&
+           millis() - startedAt < WIFI_CONNECT_TIMEOUT_MS)
+    {
+        delay(250);
+        Serial.print(".");
+    }
+
+    Serial.println();
+
+    if (WiFi.status() != WL_CONNECTED)
+    {
+        Serial.println("[WIFI] Connection failed. Credentials were not saved.");
+
+        WiFi.disconnect(false, false);
+
+        if (_configMode)
+        {
+            startConfigAP();
+        }
+
+        return false;
+    }
+
+    Serial.printf(
+        "[WIFI] Connected. IP: %s\n",
+        WiFi.localIP().toString().c_str());
+
     Preferences preferences;
 
     if (!preferences.begin(WIFI_NVS_NAMESPACE, false))
     {
         Serial.println("[WIFI] Cannot open NVS for writing.");
+
+        WiFi.disconnect(false, false);
+
+        if (_configMode)
+        {
+            startConfigAP();
+        }
+
         return false;
     }
 
@@ -182,8 +212,7 @@ bool WiFiManager::saveCredentials(
         WIFI_NVS_PASS_KEY,
         password);
 
-    bool ssidSaved =
-        writtenSSID == ssid.length();
+    bool ssidSaved = writtenSSID == ssid.length();
 
     bool passwordSaved =
         password.isEmpty()
@@ -195,50 +224,32 @@ bool WiFiManager::saveCredentials(
     if (!ssidSaved || !passwordSaved)
     {
         Serial.println("[WIFI] Failed to save credentials.");
+
+        WiFi.disconnect(false, false);
+
+        if (_configMode)
+        {
+            startConfigAP();
+        }
+
         return false;
     }
 
     _ssid = ssid;
     _password = password;
 
-    Serial.println("[WIFI] Credentials saved.");
-
-    WiFi.mode(WIFI_AP_STA);
-    WiFi.begin(_ssid.c_str(), _password.c_str());
-
-    uint32_t startedAt = millis();
-
-    Serial.printf("[WIFI] Connecting to %s", _ssid.c_str());
-
-    while (WiFi.status() != WL_CONNECTED &&
-           millis() - startedAt < WIFI_CONNECT_TIMEOUT_MS)
-    {
-        delay(250);
-        Serial.print(".");
-    }
-
-    Serial.println();
-
-    if (WiFi.status() == WL_CONNECTED)
-    {
-        _connected = false;
-        connectionNotificationPending = true;
-
-        Serial.printf(
-            "[WIFI] Connected. IP: %s\n",
-            WiFi.localIP().toString().c_str());
-
-        stopConfigAP();
-        return true;
-    }
-
     _connected = false;
+    _lastReconnectAttempt = 0;
 
-    Serial.println(
-        "[WIFI] Connection failed. Setup AP remains active.");
+    connectionNotificationPending = true;
+    lastNotificationAttempt = 0;
 
-    startConfigAP();
-    return false;
+    Serial.println("[WIFI] Credentials saved successfully.");
+
+    // Точку настройки здесь не отключаем.
+    // Она будет отключена в loop() после ответа HTTP-клиенту.
+
+    return true;
 }
 
 bool WiFiManager::clearCredentials()
@@ -297,6 +308,7 @@ bool WiFiManager::connectToWiFi()
     {
         _connected = false;
         connectionNotificationPending = true;
+        lastNotificationAttempt = 0;
 
         Serial.printf(
             "[WIFI] Connected. IP: %s\n",

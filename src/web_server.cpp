@@ -1,8 +1,9 @@
-
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <LittleFS.h>
+#include <stdlib.h>
+#include <limits.h>
 
 #include "web_server.h"
 #include "camera_manager.h"
@@ -70,6 +71,44 @@ namespace
         }
 
         return result;
+    }
+
+    bool parseInteger(const String &value, int &result)
+    {
+        if (value.isEmpty())
+        {
+            return false;
+        }
+
+        for (size_t i = 0; i < value.length(); i++)
+        {
+            if (i == 0 && value[i] == '-')
+            {
+                if (value.length() == 1)
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (value[i] < '0' || value[i] > '9')
+            {
+                return false;
+            }
+        }
+
+        char *end = nullptr;
+        long parsed = strtol(value.c_str(), &end, 10);
+
+        if (end == value.c_str() || *end != '\0' ||
+            parsed < INT_MIN || parsed > INT_MAX)
+        {
+            return false;
+        }
+
+        result = static_cast<int>(parsed);
+        return true;
     }
 
     void processStream()
@@ -354,6 +393,10 @@ void WebServerManager::handleStatus()
 
     json += "\"quality\":";
     json += String(cameraManager.getQuality());
+    json += ",";
+
+    json += "\"frameSize\":";
+    json += String(static_cast<int>(cameraManager.getFrameSize()));
 
     json += "}";
 
@@ -372,6 +415,15 @@ void WebServerManager::handleStart()
     }
 
     cameraManager.startStream();
+
+    if (!cameraManager.isStreaming())
+    {
+        sendJson(
+            500,
+            "{\"success\":false,\"error\":\"Failed to start camera stream\"}");
+
+        return;
+    }
 
     sendJson(
         200,
@@ -403,9 +455,11 @@ void WebServerManager::handleFlash()
         return;
     }
 
-    int brightness = _server.arg("brightness").toInt();
+    int brightness = 0;
 
-    if (brightness < 0 || brightness > FLASH_MAX_BRIGHTNESS)
+    if (!parseInteger(_server.arg("brightness"), brightness) ||
+        brightness < 0 ||
+        brightness > FLASH_MAX_BRIGHTNESS)
     {
         sendJson(
             400,
@@ -414,10 +468,18 @@ void WebServerManager::handleFlash()
         return;
     }
 
-    cameraManager.setFlash(
-        static_cast<uint8_t>(brightness));
+    if (!cameraManager.setFlash(static_cast<uint8_t>(brightness)))
+    {
+        sendJson(
+            500,
+            "{\"success\":false,\"error\":\"Failed to set flash brightness\"}");
 
-    sendJson(200, "{\"success\":true}");
+        return;
+    }
+
+    sendJson(
+        200,
+        "{\"success\":true}");
 }
 
 void WebServerManager::handleSettings()
@@ -431,9 +493,8 @@ void WebServerManager::handleSettings()
 
     if (hasQuality)
     {
-        quality = _server.arg("quality").toInt();
-
-        if (quality < CAMERA_MIN_QUALITY ||
+        if (!parseInteger(_server.arg("quality"), quality) ||
+            quality < CAMERA_MIN_QUALITY ||
             quality > CAMERA_MAX_QUALITY)
         {
             sendJson(
@@ -446,9 +507,8 @@ void WebServerManager::handleSettings()
 
     if (hasFrameSize)
     {
-        frameSize = _server.arg("frame_size").toInt();
-
-        if (frameSize < FRAMESIZE_QQVGA ||
+        if (!parseInteger(_server.arg("frame_size"), frameSize) ||
+            frameSize < FRAMESIZE_QQVGA ||
             frameSize > FRAMESIZE_UXGA)
         {
             sendJson(
@@ -468,6 +528,9 @@ void WebServerManager::handleSettings()
         return;
     }
 
+    uint8_t oldQuality = cameraManager.getQuality();
+    //framesize_t oldFrameSize = cameraManager.getFrameSize();
+
     if (hasQuality &&
         !cameraManager.setQuality(static_cast<uint8_t>(quality)))
     {
@@ -481,6 +544,11 @@ void WebServerManager::handleSettings()
     if (hasFrameSize &&
         !cameraManager.setFrameSize(static_cast<framesize_t>(frameSize)))
     {
+        if (hasQuality)
+        {
+            cameraManager.setQuality(oldQuality);
+        }
+
         sendJson(
             500,
             "{\"success\":false,\"error\":\"Failed to apply frame size\"}");
@@ -495,25 +563,34 @@ void WebServerManager::handleSettings()
 
         if (!wifiManager.saveCredentials(ssid, password))
         {
+            // Камерные настройки остаются применёнными:
+            // ошибка подключения к Wi-Fi не отменяет их.
             sendJson(
                 400,
-                "{\"success\":false,\"error\":\"Wi-Fi connection failed. Setup access point remains active.\"}");
+                "{\"success\":false,\"error\":\"Wi-Fi connection failed. Previous credentials were preserved.\"}");
 
             return;
         }
 
-        // При успешном подключении точка настройки отключается.
-        // Клиент может потерять соединение до получения этого ответа.
-        sendJson(200, "{\"success\":true,\"wifiConnected\":true}");
+        // Точка настройки отключится в WiFiManager::loop()
+        // после отправки этого HTTP-ответа.
+        sendJson(
+            200,
+            "{\"success\":true,\"wifiConnected\":true}");
+
         return;
     }
 
-    sendJson(200, "{\"success\":true}");
+    sendJson(
+        200,
+        "{\"success\":true}");
 }
 
 void WebServerManager::handleScan()
 {
     Serial.println("[WIFI] Scanning networks...");
+
+    WiFi.scanDelete();
 
     int networkCount = WiFi.scanNetworks(false, true);
 
@@ -531,6 +608,7 @@ void WebServerManager::handleScan()
     String json = "{\"success\":true,\"networks\":[";
 
     bool firstNetwork = true;
+    int visibleNetworkCount = 0;
 
     for (int i = 0; i < networkCount; i++)
     {
@@ -547,6 +625,7 @@ void WebServerManager::handleScan()
         }
 
         firstNetwork = false;
+        visibleNetworkCount++;
 
         int rssi = WiFi.RSSI(i);
 
@@ -576,8 +655,8 @@ void WebServerManager::handleScan()
     sendJson(200, json);
 
     Serial.printf(
-        "[WIFI] Found %d networks.\n",
-        networkCount);
+        "[WIFI] Found %d visible networks.\n",
+        visibleNetworkCount);
 }
 
 void WebServerManager::handleNotFound()
