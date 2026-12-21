@@ -1,0 +1,49 @@
+name: Build
+
+# Полная сборка прошивки и образа LittleFS на каждый push и pull request.
+# Ничего не прошивает и не требует платы: проверяет, что проект
+# компилируется с зафиксированной версией платформы.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      # secrets.h не хранится в репозитории (см. .gitignore),
+      # для сборки достаточно пустого шаблона.
+      - name: Create secrets.h from public template
+        run: cp include/secrets_public.h include/secrets.h
+
+      - name: Build firmware
+        run: pio run -e esp32cam
+
+      - name: Build LittleFS image
+        run: pio run -e esp32cam -t buildfs
+
+      - name: Show firmware and filesystem size
+        run: ls -l .pio/build/esp32cam/firmware.bin .pio/build/esp32cam/littlefs.bin
