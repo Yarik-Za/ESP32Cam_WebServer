@@ -228,19 +228,20 @@ namespace
         {
             return;
         }
+        const size_t frameLength = frame->len;
 
         String header;
         header.reserve(100);
         header += "--";
         header += STREAM_BOUNDARY;
         header += "\r\nContent-Type: image/jpeg\r\nContent-Length: ";
-        header += String(frame->len);
+        header += String(frameLength);
         header += "\r\n\r\n";
 
         const bool headerWritten = writeAll(streamClient, header);
 
         const bool frameWritten = headerWritten &&
-                                  writeAll(streamClient, frame->buf, frame->len);
+                                  writeAll(streamClient, frame->buf, frameLength);
 
         const bool trailerWritten = frameWritten &&
                                     writeAll(streamClient, String("\r\n"));
@@ -255,7 +256,7 @@ namespace
         {
             Serial.printf(
                 "[STREAM] Failed to send JPEG frame (%u bytes).\n",
-                static_cast<unsigned int>(frame->len));
+                static_cast<unsigned int>(frameLength));
         }
         else if (!trailerWritten)
         {
