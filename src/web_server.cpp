@@ -25,6 +25,18 @@ namespace
     // Независимый жёсткий предел яркости вспышки.
     constexpr int SAFE_FLASH_MAX_BRIGHTNESS = 50;
 
+    // Ограничения MJPEG-сервера, чтобы один медленный или неисправный
+    // клиент не мог надолго занять главный цикл.
+    constexpr uint32_t STREAM_REQUEST_TIMEOUT_MS = 1000;
+    constexpr uint32_t STREAM_SEND_TIMEOUT_MS = 3000;
+    constexpr size_t STREAM_REQUEST_LINE_MAX = 256;
+    constexpr size_t STREAM_HEADER_LINE_MAX = 1024;
+    constexpr uint8_t STREAM_HEADER_LINES_MAX = 40;
+    constexpr size_t STREAM_WRITE_CHUNK = 4096;
+    constexpr uint8_t STREAM_MAX_FRAME_FAILURES = 3;
+
+    uint8_t streamFrameFailures = 0;
+
     String jsonBool(bool value)
     {
         return value ? "true" : "false";
@@ -110,14 +122,32 @@ namespace
         return true;
     }
 
-    bool writeAll(WiFiClient &client, const uint8_t *data, size_t length)
+    bool timeExpired(uint32_t startedAt, uint32_t timeoutMs)
     {
+        return millis() - startedAt >= timeoutMs;
+    }
+
+    bool writeAll(
+        WiFiClient &client,
+        const uint8_t *data,
+        size_t length,
+        uint32_t timeoutMs = STREAM_SEND_TIMEOUT_MS)
+    {
+        const uint32_t startedAt = millis();
         size_t totalWritten = 0;
 
         while (totalWritten < length && client.connected())
         {
-            const size_t written =
-                client.write(data + totalWritten, length - totalWritten);
+            if (timeExpired(startedAt, timeoutMs))
+            {
+                return false;
+            }
+
+            const size_t remaining = length - totalWritten;
+            const size_t chunk =
+                remaining < STREAM_WRITE_CHUNK ? remaining : STREAM_WRITE_CHUNK;
+
+            const size_t written = client.write(data + totalWritten, chunk);
 
             if (written == 0)
             {
@@ -128,6 +158,52 @@ namespace
         }
 
         return totalWritten == length;
+    }
+
+    // Читает одну строку HTTP-запроса с ограничением длины и времени.
+    // Возвращает false при таймауте, обрыве или слишком длинной строке.
+    bool readRequestLine(
+        WiFiClient &client,
+        String &line,
+        size_t maxLength,
+        uint32_t startedAt)
+    {
+        line = "";
+
+        while (!timeExpired(startedAt, STREAM_REQUEST_TIMEOUT_MS))
+        {
+            if (!client.available())
+            {
+                if (!client.connected())
+                {
+                    return false;
+                }
+
+                delay(1);
+                continue;
+            }
+
+            const char c = static_cast<char>(client.read());
+
+            if (c == '\n')
+            {
+                return true;
+            }
+
+            if (c == '\r')
+            {
+                continue;
+            }
+
+            if (line.length() >= maxLength)
+            {
+                return false;
+            }
+
+            line += c;
+        }
+
+        return false;
     }
 
     bool writeAll(WiFiClient &client, const String &value)
@@ -156,25 +232,44 @@ namespace
             {
                 newClient.setTimeout(1000);
 
-                String request = newClient.readStringUntil('\n');
-                request.trim();
+                const uint32_t requestStartedAt = millis();
 
-                while (newClient.connected())
+                String request;
+                bool requestValid = readRequestLine(
+                    newClient,
+                    request,
+                    STREAM_REQUEST_LINE_MAX,
+                    requestStartedAt);
+
+                String line;
+                uint8_t headerLines = 0;
+
+                while (requestValid)
                 {
-                    String line = newClient.readStringUntil('\n');
+                    if (!readRequestLine(
+                            newClient,
+                            line,
+                            STREAM_HEADER_LINE_MAX,
+                            requestStartedAt) ||
+                        ++headerLines > STREAM_HEADER_LINES_MAX)
+                    {
+                        requestValid = false;
+                        break;
+                    }
 
-                    if (line == "\r" || line.length() == 0)
+                    if (line.isEmpty())
                     {
                         break;
                     }
                 }
 
-                if (isStreamRequest(request))
+                if (requestValid && isStreamRequest(request))
                 {
                     Serial.printf("[STREAM] Client connected: %s\n", request.c_str());
 
                     streamClient = newClient;
                     streamClient.setTimeout(1000);
+                    streamFrameFailures = 0;
 
                     String response =
                         "HTTP/1.1 200 OK\r\n"
@@ -198,7 +293,9 @@ namespace
                 }
                 else
                 {
-                    Serial.printf("[STREAM] Rejected request: %s\n", request.c_str());
+                    Serial.printf(
+                        "[STREAM] Rejected request: %s\n",
+                        requestValid ? request.c_str() : "(invalid or timed out)");
 
                     newClient.print(
                         "HTTP/1.1 404 Not Found\r\n"
@@ -226,8 +323,25 @@ namespace
 
         if (frame == nullptr)
         {
+            streamFrameFailures++;
+
+            Serial.printf(
+                "[STREAM] Failed to get camera frame (%u/%u).\n",
+                static_cast<unsigned int>(streamFrameFailures),
+                static_cast<unsigned int>(STREAM_MAX_FRAME_FAILURES));
+
+            if (streamFrameFailures >= STREAM_MAX_FRAME_FAILURES)
+            {
+                Serial.println("[STREAM] Too many frame failures. Closing client.");
+                streamClient.stop();
+                streamFrameFailures = 0;
+            }
+
             return;
         }
+
+        streamFrameFailures = 0;
+
         const size_t frameLength = frame->len;
 
         String header;
