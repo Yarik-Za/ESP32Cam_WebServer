@@ -35,7 +35,13 @@ namespace
     constexpr size_t STREAM_WRITE_CHUNK = 4096;
     constexpr uint8_t STREAM_MAX_FRAME_FAILURES = 3;
 
+    // Если камера включена, а клиента потока нет дольше этого времени
+    // (вкладку закрыли, пропал Wi-Fi), камера выключается, чтобы не греться.
+    constexpr uint32_t STREAM_IDLE_TIMEOUT_MS = 60000;
+
     uint8_t streamFrameFailures = 0;
+    bool streamIdleTracking = false;
+    uint32_t streamIdleSince = 0;
 
     String jsonBool(bool value)
     {
@@ -309,8 +315,26 @@ namespace
 
         if (!streamClient || !streamClient.connected())
         {
+            if (!cameraManager.isStreaming())
+            {
+                streamIdleTracking = false;
+            }
+            else if (!streamIdleTracking)
+            {
+                streamIdleTracking = true;
+                streamIdleSince = millis();
+            }
+            else if (timeExpired(streamIdleSince, STREAM_IDLE_TIMEOUT_MS))
+            {
+                Serial.println("[STREAM] No client for a long time. Stopping camera.");
+                cameraManager.stopStream();
+                streamIdleTracking = false;
+            }
+
             return;
         }
+
+        streamIdleTracking = false;
 
         if (!cameraManager.isStreaming())
         {
