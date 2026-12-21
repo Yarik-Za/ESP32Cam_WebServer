@@ -300,8 +300,11 @@ namespace
                 else
                 {
                     Serial.printf(
-                        "[STREAM] Rejected request: %s\n",
-                        requestValid ? request.c_str() : "(invalid or timed out)");
+                        "[STREAM] Rejected request: %s (%u chars, %u ms, %s)\n",
+                        requestValid ? request.c_str() : "invalid or timed out",
+                        static_cast<unsigned int>(request.length()),
+                        static_cast<unsigned int>(millis() - requestStartedAt),
+                        newClient.connected() ? "client still open" : "client closed");
 
                     newClient.print(
                         "HTTP/1.1 404 Not Found\r\n"
@@ -376,6 +379,8 @@ namespace
         header += String(frameLength);
         header += "\r\n\r\n";
 
+        const uint32_t sendStartedAt = millis();
+
         const bool headerWritten = writeAll(streamClient, header);
 
         const bool frameWritten = headerWritten &&
@@ -386,19 +391,34 @@ namespace
 
         cameraManager.returnFrame(frame);
 
+        // Отличаем штатное закрытие соединения клиентом от таймаута или ошибки.
+        const char *failReason = streamClient.connected()
+                                     ? "send error or timeout"
+                                     : "client closed connection";
+        const unsigned int sendElapsedMs =
+            static_cast<unsigned int>(millis() - sendStartedAt);
+
         if (!headerWritten)
         {
-            Serial.println("[STREAM] Failed to send frame header.");
+            Serial.printf(
+                "[STREAM] Failed to send frame header: %s (%u ms).\n",
+                failReason,
+                sendElapsedMs);
         }
         else if (!frameWritten)
         {
             Serial.printf(
-                "[STREAM] Failed to send JPEG frame (%u bytes).\n",
-                static_cast<unsigned int>(frameLength));
+                "[STREAM] Failed to send JPEG frame (%u bytes): %s (%u ms).\n",
+                static_cast<unsigned int>(frameLength),
+                failReason,
+                sendElapsedMs);
         }
         else if (!trailerWritten)
         {
-            Serial.println("[STREAM] Failed to send frame trailer.");
+            Serial.printf(
+                "[STREAM] Failed to send frame trailer: %s (%u ms).\n",
+                failReason,
+                sendElapsedMs);
         }
         else if (!streamClient.connected())
         {
