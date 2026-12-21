@@ -247,12 +247,30 @@ namespace
 
         cameraManager.returnFrame(frame);
 
-        if (!headerWritten || !frameWritten || !trailerWritten ||
-            !streamClient.connected())
+        if (!headerWritten)
         {
-            Serial.println("[STREAM] Client disconnected or frame transmission failed.");
-            streamClient.stop();
+            Serial.println("[STREAM] Failed to send frame header.");
         }
+        else if (!frameWritten)
+        {
+            Serial.printf(
+                "[STREAM] Failed to send JPEG frame (%u bytes).\n",
+                static_cast<unsigned int>(frame->len));
+        }
+        else if (!trailerWritten)
+        {
+            Serial.println("[STREAM] Failed to send frame trailer.");
+        }
+        else if (!streamClient.connected())
+        {
+            Serial.println("[STREAM] Client disconnected.");
+        }
+        else
+        {
+            return;
+        }
+
+        streamClient.stop();
     }
 }
 
