@@ -37,6 +37,7 @@ camera_config_t CameraManager::createCameraConfig()
     config.jpeg_quality = _quality;
 
     const bool hasPsram = psramFound();
+    config.jpeg_buffer_size = hasPsram ? 512 * 1024 : 0;
 
     config.fb_count = hasPsram ? 2 : 1;
     config.fb_location = hasPsram
