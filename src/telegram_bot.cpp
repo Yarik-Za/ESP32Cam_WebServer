@@ -324,11 +324,26 @@ bool TelegramBotManager::pollUpdates()
 
     if (responseCode != HTTP_CODE_OK)
     {
-        Serial.printf("[TELEGRAM] Poll failed. HTTP: %d\n", responseCode);
+        Serial.printf(
+            "[TELEGRAM] Poll failed. HTTP: %d\n",
+            responseCode);
+
+        Serial.printf(
+            "[TELEGRAM] Error: %s\n",
+            http.errorToString(responseCode).c_str());
+
+        Serial.printf(
+            "[TELEGRAM] Wi-Fi RSSI: %d dBm\n",
+            WiFi.RSSI());
+
+        Serial.printf(
+            "[TELEGRAM] Free heap: %lu bytes\n",
+            (unsigned long)ESP.getFreeHeap());
+
         http.end();
         return false;
     }
-
+    
     const String response = http.getString();
     http.end();
 
