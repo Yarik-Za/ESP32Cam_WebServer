@@ -134,3 +134,37 @@
                 }
             }
         }
+
+
+// Обработчики настроек изображения.
+const flashSlider = document.getElementById("flashSlider");
+
+flashSlider.addEventListener("input", updateFlashLabel);
+
+flashSlider.addEventListener("pointerdown", () => {
+    flashChanging = true;
+});
+
+flashSlider.addEventListener("pointerup", () => {
+    flashChanging = false;
+});
+
+flashSlider.addEventListener("pointercancel", () => {
+    flashChanging = false;
+});
+
+flashSlider.addEventListener("change", () => {
+    setFlash(flashSlider.value);
+});
+
+document.getElementById("mirrorButton")
+    .addEventListener("click", () => toggleOrientation("hmirror"));
+
+document.getElementById("flipButton")
+    .addEventListener("click", () => toggleOrientation("vflip"));
+
+document.getElementById("quality")
+    .addEventListener("change", saveCameraSettings);
+
+document.getElementById("resolution")
+    .addEventListener("change", saveCameraSettings);

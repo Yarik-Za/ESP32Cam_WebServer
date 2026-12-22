@@ -30,8 +30,8 @@
                     <div class="placeholder" id="cameraPlaceholder">Камера остановлена</div>
                 </div>
                 <div class="camera-controls">
-                    <button class="primary" id="startButton" onclick="startStream()">Запустить</button>
-                    <button class="danger" id="stopButton" onclick="stopStream()" disabled>Остановить</button>
+                    <button class="primary" id="startButton" >Запустить</button>
+                    <button class="danger" id="stopButton"  disabled>Остановить</button>
                 </div>
                 <div class="message" id="cameraMessage"></div>
             </section>
@@ -45,18 +45,18 @@
                             <span>Яркость вспышки</span>
                             <span class="value" id="flashValue">0</span>
                         </label>
-                        <input type="range" id="flashSlider" min="0" max="50" value="0" oninput="updateFlashLabel()"
-                            onpointerdown="flashChanging = true" onpointerup="flashChanging = false"
-                            onpointercancel="flashChanging = false" onchange="setFlash(this.value)">
+                        <input type="range" id="flashSlider" min="0" max="50" value="0"
+
+                             >
                     </div>
 
                     <div class="control">
                         <label>Ориентация изображения</label>
                         <div class="orientation-controls">
-                            <button id="mirrorButton" onclick="toggleOrientation('hmirror')" aria-pressed="false">
+                            <button id="mirrorButton"  aria-pressed="false">
                                 Зеркало
                             </button>
-                            <button id="flipButton" onclick="toggleOrientation('vflip')" aria-pressed="false">
+                            <button id="flipButton"  aria-pressed="false">
                                 Переворот
                             </button>
                         </div>
@@ -67,7 +67,7 @@
 
                     <div class="control">
                         <label for="quality">Качество JPEG</label>
-                        <select id="quality" onchange="saveCameraSettings()">
+                        <select id="quality" >
                             <option value="4">Максимальное</option>
                             <option value="8">Высокое</option>
                             <option value="12" selected>Хорошее</option>
@@ -79,7 +79,7 @@
 
                     <div class="control">
                         <label for="resolution">Разрешение</label>
-                        <select id="resolution" onchange="saveCameraSettings()">
+                        <select id="resolution" >
                             <option value="6">QVGA (320×240)</option>
                             <option value="10" selected>VGA (640×480)</option>
                             <option value="11">SVGA (800×600)</option>
@@ -101,7 +101,7 @@
                         <div>IP: <strong id="wifiIP">—</strong></div>
                     </div>
                     <div class="wifi-actions">
-                        <button class="primary" id="scanButton" onclick="scanNetworks()">Найти сети</button>
+                        <button class="primary" id="scanButton" >Найти сети</button>
                     </div>
                     <div class="network-list" id="networkList">
                         <div class="placeholder">Нажми «Найти сети»</div>
@@ -111,7 +111,7 @@
                         <input type="password" id="wifiPassword" placeholder="Введите пароль"
                             autocomplete="new-password">
                     </div>
-                    <button class="primary connect-button" id="connectButton" onclick="connectWiFi()"
+                    <button class="primary connect-button" id="connectButton"
                         disabled>Подключиться</button>
                     <div class="message" id="wifiMessage"></div>
                 </section>

@@ -144,3 +144,11 @@
                             );
                         }
                     });
+
+
+// Обработчики управления видеопотоком.
+document.getElementById("startButton")
+    .addEventListener("click", startStream);
+
+document.getElementById("stopButton")
+    .addEventListener("click", stopStream);

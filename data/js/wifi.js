@@ -181,3 +181,11 @@
                 button.textContent = "Подключиться";
             }
         }
+
+
+// Обработчики управления Wi-Fi.
+document.getElementById("scanButton")
+    .addEventListener("click", scanNetworks);
+
+document.getElementById("connectButton")
+    .addEventListener("click", connectWiFi);
