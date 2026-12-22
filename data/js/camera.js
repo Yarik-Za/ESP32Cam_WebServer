@@ -35,6 +35,8 @@
             }
 
             streamRecoveryInProgress = true;
+            streamBusy = true;
+            updateStreamButtons();
 
             try {
                 const data = await apiRequest(
@@ -65,6 +67,8 @@
                 }
             } finally {
                 streamRecoveryInProgress = false;
+                streamBusy = false;
+                updateStreamButtons();
             }
         }
 
