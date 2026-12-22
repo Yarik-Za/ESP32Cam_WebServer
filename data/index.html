@@ -468,6 +468,8 @@
         let selectedNetwork = null;
         let streamActive = false;
         let streamBusy = false;
+        let streamRecoveryInProgress = false;
+        let statusRefreshInProgress = false;
         let scanInProgress = false;
         let settingsInProgress = false;
         let settingsPending = false;
@@ -525,16 +527,55 @@
                 !streamActive || streamBusy;
         }
 
-        function attachStream() {
+        function attachStream(forceReconnect = false) {
             cameraPlaceholder.hidden = true;
             cameraImage.hidden = false;
 
             const currentSource = cameraImage.getAttribute("src") || "";
 
-            if (!currentSource.includes(":81/stream")) {
+            if (forceReconnect || !currentSource.includes(":81/stream")) {
                 cameraImage.src =
                     "http://" + location.hostname +
                     ":81/stream?t=" + Date.now();
+            }
+        }
+
+        async function recoverStream() {
+            if (!streamActive || streamBusy || streamRecoveryInProgress) {
+                return;
+            }
+
+            streamRecoveryInProgress = true;
+
+            try {
+                const data = await apiRequest(
+                    "/api/start",
+                    { method: "POST" }
+                );
+
+                if (!data.success || !streamActive) {
+                    throw new Error(
+                        data.error || "Не удалось восстановить видеопоток"
+                    );
+                }
+
+                attachStream(true);
+
+                showMessage(
+                    "cameraMessage",
+                    "Соединение восстановлено. Запускаем видеопоток...",
+                    "success"
+                );
+            } catch (error) {
+                if (streamActive) {
+                    showMessage(
+                        "cameraMessage",
+                        "Связь с камерой потеряна. Повторная попытка...",
+                        "warning"
+                    );
+                }
+            } finally {
+                streamRecoveryInProgress = false;
             }
         }
 
@@ -593,19 +634,25 @@
             }
         }
 
-        cameraImage.addEventListener("error", () => {
-            if (streamActive) {
-                showMessage(
-                    "cameraMessage",
-                    "Нет изображения. Проверь подключение камеры.",
-                    "error"
-                );
-            }
-        });
+                cameraImage.addEventListener("error", () => {
+                        if (streamActive && !streamBusy) {
+                            showMessage(
+                                "cameraMessage",
+                                "Нет изображения. Проверь подключение камеры.",
+                                "error"
+                            );
+                        }
+                    });
 
-        cameraImage.addEventListener("load", () => {
-            showMessage("cameraMessage", "Видеопоток работает", "success");
-        });
+                    cameraImage.addEventListener("load", () => {
+                        if (streamActive && !streamBusy) {
+                            showMessage(
+                                "cameraMessage",
+                                "Видеопоток работает",
+                                "success"
+                            );
+                        }
+                    });
 
         function updateFlashLabel() {
             document.getElementById("flashValue").textContent =
@@ -741,6 +788,10 @@
         }
 
         async function refreshStatus() {
+            if (statusRefreshInProgress) return;
+
+            statusRefreshInProgress = true;
+
             try {
                 const data = await apiRequest("/api/status");
 
@@ -796,17 +847,17 @@
                 verticalFlip = Boolean(data.vflip);
                 updateOrientationButtons();
 
-                // if (!streamBusy) {
-                //     streamActive = Boolean(data.streaming);
-                //     updateStreamButtons();
-                // }
-
-                // Состояние кнопок управляется только действиями пользователя.
-                // Статус сервера не должен запускать поток в интерфейсе после перезагрузки.
+                // Если пользователь запускал поток, но камера остановилась
+                // из-за потери клиента или Wi-Fi, пробуем восстановить его.
+                if (streamActive && !data.streaming && !streamBusy) {
+                    recoverStream();
+                }
 
             } catch (error) {
                 document.getElementById("statusDot").classList.remove("online");
                 document.getElementById("statusText").textContent = "Нет связи";
+            } finally {
+                statusRefreshInProgress = false;
             }
         }
 
