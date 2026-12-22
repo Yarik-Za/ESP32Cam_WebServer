@@ -54,9 +54,11 @@
                         String(data.frameSize);
                 }
 
-                horizontalMirror = Boolean(data.hmirror);
-                verticalFlip = Boolean(data.vflip);
-                updateOrientationButtons();
+                if (!orientationInProgress) {
+                    horizontalMirror = Boolean(data.hmirror);
+                    verticalFlip = Boolean(data.vflip);
+                    updateOrientationButtons();
+                }
 
                 // Если пользователь запускал поток, но камера остановилась
                 // из-за потери клиента или Wi-Fi, пробуем восстановить его.

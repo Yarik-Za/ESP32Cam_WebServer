@@ -6,10 +6,29 @@
 
 
         async function apiRequest(path, options = {}) {
-            const response = await fetch(API + path, {
-                cache: "no-store",
-                ...options
-            });
+            const controller = new AbortController();
+
+            const timeoutId = setTimeout(() => {
+                controller.abort();
+            }, 10000);
+
+            let response;
+
+            try {
+                response = await fetch(API + path, {
+                    cache: "no-store",
+                    ...options,
+                    signal: controller.signal
+                });
+            } catch (error) {
+                if (error.name === "AbortError") {
+                    throw new Error("Истекло время ожидания ответа камеры");
+                }
+
+                throw new Error("Нет связи с камерой: " + error.message);
+            } finally {
+                clearTimeout(timeoutId);
+            }
 
             let data;
 
@@ -23,7 +42,13 @@
             }
 
             if (!response.ok) {
-                throw new Error(data.error || "Ошибка HTTP " + response.status);
+                throw new Error(
+                    data.error || "Ошибка HTTP " + response.status
+                );
+            }
+
+            if (data && data.success === false) {
+                throw new Error(data.error || "Операция не выполнена");
             }
 
             return data;
