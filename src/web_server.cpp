@@ -742,6 +742,31 @@ void WebServerManager::handleScan()
 
 void WebServerManager::handleNotFound()
 {
+    const String uri = _server.uri();
+    const char *contentType = nullptr;
+
+    if (uri == "/css/style.css")
+    {
+        contentType = "text/css";
+    }
+    else if (uri == "/js/state.js" || uri == "/js/api.js" || uri == "/js/camera.js" || uri == "/js/settings.js" || uri == "/js/wifi.js" || uri == "/js/app.js")
+    {
+        contentType = "application/javascript";
+    }
+
+    if (filesystemReady && contentType != nullptr && LittleFS.exists(uri.c_str()))
+    {
+        File file = LittleFS.open(uri.c_str(), "r");
+
+        if (file)
+        {
+            _server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+            _server.streamFile(file, contentType);
+            file.close();
+            return;
+        }
+    }
+
     sendJson(404, "{\"success\":false,\"error\":\"Not found\"}");
 }
 
