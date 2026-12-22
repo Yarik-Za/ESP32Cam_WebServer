@@ -39,7 +39,7 @@ namespace
 
     // Если камера включена, а клиента потока нет дольше этого времени
     // (вкладку закрыли, пропал Wi-Fi), камера выключается, чтобы не греться.
-    constexpr uint32_t STREAM_IDLE_TIMEOUT_MS = 60000;
+    constexpr uint32_t STREAM_IDLE_TIMEOUT_MS = 5000;
 
     StreamState streamState;
 
