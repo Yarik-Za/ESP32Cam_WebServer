@@ -39,6 +39,9 @@ jobs:
       - name: Create secrets.h from public template
         run: cp include/secrets_public.h include/secrets.h
 
+      - name: Run native unit tests
+        run: pio test -e native
+
       - name: Build firmware
         run: pio run -e esp32cam
 

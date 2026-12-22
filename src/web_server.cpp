@@ -11,6 +11,7 @@
 #include "camera_manager.h"
 #include "wifi_manager.h"
 #include "config.h"
+#include "input_validation.h"
 
 WebServerManager webServer;
 
@@ -92,40 +93,7 @@ namespace
 
     bool parseInteger(const String &value, int &result)
     {
-        if (value.isEmpty())
-        {
-            return false;
-        }
-
-        for (size_t i = 0; i < value.length(); i++)
-        {
-            if (i == 0 && value[i] == '-')
-            {
-                if (value.length() == 1)
-                {
-                    return false;
-                }
-                continue;
-            }
-
-            if (value[i] < '0' || value[i] > '9')
-            {
-                return false;
-            }
-        }
-
-        errno = 0;
-        char *end = nullptr;
-        const long parsed = strtol(value.c_str(), &end, 10);
-
-        if (errno == ERANGE || end == value.c_str() || *end != '\0' ||
-            parsed < INT_MIN || parsed > INT_MAX)
-        {
-            return false;
-        }
-
-        result = static_cast<int>(parsed);
-        return true;
+        return InputValidation::parseInteger(value.c_str(), result);
     }
 
     bool timeExpired(uint32_t startedAt, uint32_t timeoutMs)
