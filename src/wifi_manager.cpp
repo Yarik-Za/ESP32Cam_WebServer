@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <ESPmDNS.h>
 #include <Preferences.h>
 
 #include "wifi_manager.h"
@@ -12,8 +13,12 @@ namespace
 {
     bool connectionNotificationPending = false;
     uint32_t lastNotificationAttempt = 0;
+    bool mdnsStarted = false;
+    uint32_t lastMdnsAttempt = 0;
 
     constexpr uint32_t NOTIFICATION_RETRY_MS = 10000;
+    constexpr uint32_t MDNS_RETRY_INTERVAL_MS = 10000;
+    constexpr char MDNS_HOSTNAME[] = "cam";
 }
 
 bool WiFiManager::begin()
@@ -56,6 +61,22 @@ void WiFiManager::loop()
             }
         }
 
+        // Запускаем mDNS после подключения к Wi-Fi.
+        // При ошибке повторяем попытку раз в 10 секунд.
+        if (!mdnsStarted &&
+            (lastMdnsAttempt == 0 ||
+             millis() - lastMdnsAttempt >= MDNS_RETRY_INTERVAL_MS)) {
+            lastMdnsAttempt = millis();
+
+            if (MDNS.begin(MDNS_HOSTNAME)) {
+                mdnsStarted = true;
+                MDNS.addService("http", "tcp", WEB_SERVER_PORT);
+                Serial.printf("[WIFI] mDNS ready: http://%s.local\n", MDNS_HOSTNAME);
+            } else {
+                Serial.println("[WIFI] mDNS startup failed. Will retry.");
+            }
+        }
+
         // Не повторяем бесполезные попытки, если Telegram не настроен.
         if (connectionNotificationPending && !telegramBot.isReady()) {
             connectionNotificationPending = false;
@@ -90,6 +111,13 @@ void WiFiManager::loop()
         _connected = false;
         Serial.println("[WIFI] Connection lost.");
     }
+
+    if (mdnsStarted) {
+        MDNS.end();
+        mdnsStarted = false;
+        Serial.println("[WIFI] mDNS stopped.");
+    }
+    lastMdnsAttempt = 0;
 
     if (_ssid.isEmpty()) {
         return;
