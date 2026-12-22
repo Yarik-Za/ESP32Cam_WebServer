@@ -78,6 +78,18 @@ void loop()
     // Поддерживаем Wi-Fi и переподключение.
     wifiManager.loop();
 
+    // Останавливаем камеру сразу после потери Wi-Fi.
+    static bool previousWiFiConnected = wifiManager.isConnected();
+    const bool currentWiFiConnected = wifiManager.isConnected();
+
+    if (previousWiFiConnected && !currentWiFiConnected)
+    {
+        Serial.println("[BOOT] Wi-Fi disconnected. Stopping camera stream.");
+        cameraManager.stopStream();
+    }
+
+    previousWiFiConnected = currentWiFiConnected;
+
     // Обрабатываем команды Telegram.
     telegramBot.loop();
 
