@@ -12,6 +12,7 @@
 #include "wifi_manager.h"
 #include "config.h"
 #include "input_validation.h"
+#include "stream_state.h"
 
 WebServerManager webServer;
 
@@ -40,9 +41,7 @@ namespace
     // (вкладку закрыли, пропал Wi-Fi), камера выключается, чтобы не греться.
     constexpr uint32_t STREAM_IDLE_TIMEOUT_MS = 60000;
 
-    uint8_t streamFrameFailures = 0;
-    bool streamIdleTracking = false;
-    uint32_t streamIdleSince = 0;
+    StreamState streamState;
 
     String jsonBool(bool value)
     {
@@ -243,7 +242,7 @@ namespace
 
                     streamClient = newClient;
                     streamClient.setTimeout(1000);
-                    streamFrameFailures = 0;
+                    streamState.onClientConnected();
 
                     String response =
                         "HTTP/1.1 200 OK\r\n"
@@ -286,26 +285,17 @@ namespace
 
         if (!streamClient || !streamClient.connected())
         {
-            if (!cameraManager.isStreaming())
-            {
-                streamIdleTracking = false;
-            }
-            else if (!streamIdleTracking)
-            {
-                streamIdleTracking = true;
-                streamIdleSince = millis();
-            }
-            else if (timeExpired(streamIdleSince, STREAM_IDLE_TIMEOUT_MS))
+            if (streamState.shouldStopIdleCamera(
+                    cameraManager.isStreaming(),
+                    millis(),
+                    STREAM_IDLE_TIMEOUT_MS))
             {
                 Serial.println("[STREAM] No client for a long time. Stopping camera.");
                 cameraManager.stopStream();
-                streamIdleTracking = false;
             }
 
             return;
         }
-
-        streamIdleTracking = false;
 
         if (!cameraManager.isStreaming())
         {
@@ -318,24 +308,24 @@ namespace
 
         if (frame == nullptr)
         {
-            streamFrameFailures++;
+            const bool tooManyFailures =
+                streamState.onFrameFailure(STREAM_MAX_FRAME_FAILURES);
 
             Serial.printf(
                 "[STREAM] Failed to get camera frame (%u/%u).\n",
-                static_cast<unsigned int>(streamFrameFailures),
+                static_cast<unsigned int>(streamState.frameFailures()),
                 static_cast<unsigned int>(STREAM_MAX_FRAME_FAILURES));
 
-            if (streamFrameFailures >= STREAM_MAX_FRAME_FAILURES)
+            if (tooManyFailures)
             {
                 Serial.println("[STREAM] Too many frame failures. Closing client.");
                 streamClient.stop();
-                streamFrameFailures = 0;
             }
 
             return;
         }
 
-        streamFrameFailures = 0;
+        streamState.onFrameSuccess();
 
         const size_t frameLength = frame->len;
 
