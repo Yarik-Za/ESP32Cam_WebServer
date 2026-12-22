@@ -89,12 +89,12 @@ void WiFiManager::loop()
             const String ip = WiFi.localIP().toString();
 
             String message;
-            message += "ESP32-CAM ONLINE\n\n";
-            message += "Wi-Fi connection successful!\n";
-            message += "Network: " + WiFi.SSID() + "\n";
-            message += "Local IP: " + ip + "\n";
-            message += "Web panel: http://" + ip + "\n";
-            message += "Camera: ready to check";
+            message += "📷 ESP32-CAM ONLINE 🟢\n\n";
+            message += "📶 Wi-Fi connection successful! ✅\n";
+            message += "🌐 Network: " + WiFi.SSID() + "\n";
+            message += "📍 Local IP: " + ip + "\n";
+            message += "🔗 Web panel: http://" + ip + "\n";
+            message += "🏠 mDNS: http://" + String(MDNS_HOSTNAME) + ".local";
 
             if (telegramBot.sendMessage(message)) {
                 connectionNotificationPending = false;
