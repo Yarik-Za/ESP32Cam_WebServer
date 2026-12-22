@@ -3,6 +3,8 @@
 
             statusRefreshInProgress = true;
 
+            const generation = streamGeneration;
+
             try {
                 const data = await apiRequest("/api/status");
 
@@ -62,8 +64,20 @@
 
                 // Если пользователь запускал поток, но камера остановилась
                 // из-за потери клиента или Wi-Fi, пробуем восстановить его.
-                if (streamActive && !data.streaming && !streamBusy) {
-                    recoverStream();
+                // Намеренную остановку (другое устройство, Telegram) не отменяем.
+                if (streamActive && !data.streaming && !streamBusy &&
+                    generation === streamGeneration) {
+                    if (data.stopReason === "manual") {
+                        streamActive = false;
+                        showCameraPlaceholder("Камера остановлена");
+                        showMessage(
+                            "cameraMessage",
+                            "Поток остановлен с другого устройства или из Telegram"
+                        );
+                        updateStreamButtons();
+                    } else {
+                        recoverStream();
+                    }
                 }
 
             } catch (error) {

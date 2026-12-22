@@ -291,7 +291,7 @@ namespace
                     STREAM_IDLE_TIMEOUT_MS))
             {
                 Serial.println("[STREAM] No client for a long time. Stopping camera.");
-                cameraManager.stopStream();
+                cameraManager.stopStream(StreamStopReason::Idle);
             }
 
             return;
@@ -501,6 +501,7 @@ void WebServerManager::handleStatus()
     json += "\"ssid\":\"" + jsonEscape(wifiManager.getSSID()) + "\",";
     json += "\"cameraReady\":" + jsonBool(cameraManager.isReady()) + ",";
     json += "\"streaming\":" + jsonBool(cameraManager.isStreaming()) + ",";
+    json += "\"stopReason\":\"" + String(stopReasonName(cameraManager.getStopReason())) + "\",";
     json += "\"flash\":" + String(cameraManager.getFlash()) + ",";
     json += "\"quality\":" + String(cameraManager.getQuality()) + ",";
     json += "\"frameSize\":" + String(static_cast<int>(cameraManager.getFrameSize())) + ",";

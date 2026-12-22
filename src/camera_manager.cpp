@@ -165,17 +165,24 @@ void CameraManager::startStream()
     }
 
     _streaming = true;
+    _stopReason = StreamStopReason::None;
 
     Serial.println("[CAMERA] Stream enabled");
 }
 
-void CameraManager::stopStream()
+void CameraManager::stopStream(StreamStopReason reason)
 {
+    _stopReason = nextStopReason(_stopReason, reason, _streaming);
     _streaming = false;
 
     deinitializeCamera();
 
     Serial.println("[CAMERA] Stream disabled");
+}
+
+StreamStopReason CameraManager::getStopReason() const
+{
+    return _stopReason;
 }
 
 bool CameraManager::isStreaming() const

@@ -337,6 +337,8 @@ def check_stream(dev, frames_wanted):
     while time.monotonic() < end and not reader.closed_by_server:
         time.sleep(0.1)
     state = dev.status() or {}
+    record("после /api/stop причина остановки manual", state.get("stopReason") == "manual",
+           f"stopReason={state.get('stopReason')}")
     record("/api/stop закрывает поток и выключает камеру",
            code == 200 and reader.closed_by_server and state.get("streaming") is False)
     reader.stop()
@@ -411,6 +413,8 @@ def check_idle_stop(dev, idle_timeout):
             break
     ok = (code == 200 and stopped_after is not None
           and idle_timeout - 8 <= stopped_after <= idle_timeout + 12)
+    reason = (dev.status() or {}).get("stopReason")
+    record("причина автоостановки idle", reason == "idle", f"stopReason={reason}")
     record("камера выключилась сама", ok,
            "не выключилась" if stopped_after is None else f"через {stopped_after:.0f} с")
 

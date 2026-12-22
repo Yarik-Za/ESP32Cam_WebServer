@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include "esp_camera.h"
+#include "stop_reason.h"
 
 class CameraManager
 {
@@ -10,8 +11,9 @@ public:
     bool isReady() const;
 
     void startStream();
-    void stopStream();
+    void stopStream(StreamStopReason reason = StreamStopReason::Manual);
     bool isStreaming() const;
+    StreamStopReason getStopReason() const;
 
     camera_fb_t *getFrame();
     void returnFrame(camera_fb_t *frame);
@@ -35,6 +37,7 @@ private:
     bool _available = false;
     bool _initialized = false;
     bool _streaming = false;
+    StreamStopReason _stopReason = StreamStopReason::None;
     bool _flashPwmAttached = false;
 
     uint8_t _flashBrightness = 0;

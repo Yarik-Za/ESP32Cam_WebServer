@@ -85,7 +85,7 @@ void loop()
     if (previousWiFiConnected && !currentWiFiConnected)
     {
         Serial.println("[BOOT] Wi-Fi disconnected. Stopping camera stream.");
-        cameraManager.stopStream();
+        cameraManager.stopStream(StreamStopReason::WifiLost);
     }
 
     previousWiFiConnected = currentWiFiConnected;

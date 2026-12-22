@@ -77,6 +77,7 @@
             if (streamActive || streamBusy) return;
 
             streamBusy = true;
+            streamGeneration++;
             updateStreamButtons();
 
             try {

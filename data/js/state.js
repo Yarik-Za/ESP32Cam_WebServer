@@ -3,6 +3,8 @@ const API = "";
         let selectedNetwork = null;
         let streamActive = false;
         let streamBusy = false;
+        // Растёт при каждом запуске, чтобы отбрасывать устаревшие ответы статуса.
+        let streamGeneration = 0;
         let streamRecoveryInProgress = false;
         let statusRefreshInProgress = false;
         let scanInProgress = false;
