@@ -427,6 +427,16 @@ def check_scan(dev):
            f"HTTP {code}, {ms:.0f} мс")
 
 
+def check_no_reboot(dev, initial, elapsed):
+    if "uptime" not in initial:
+        return
+    print("\nСтабильность")
+    state = dev.status() or {}
+    ok = state.get("uptime", -1) >= initial["uptime"] + elapsed - 10
+    record("плата не перезагружалась во время проверки", ok,
+           f"uptime={state.get('uptime')} с, причина последнего запуска: {state.get('resetReason')}")
+
+
 # --------------------------------------------------------------------- запуск
 
 def firmware_idle_timeout():
@@ -468,6 +478,7 @@ def main():
         print("\nПлата не отвечает как ожидается, остальные проверки пропущены.")
         sys.exit(1)
     dev.request("POST", "/api/stop")
+    test_started = time.monotonic()
 
     try:
         run_check(check_flash, dev)
@@ -483,6 +494,8 @@ def main():
         dev.request("POST", "/api/stop")
         dev.request("POST", "/api/flash", {"brightness": str(initial["flash"])})
         restore_settings(dev, initial)
+
+    check_no_reboot(dev, initial, time.monotonic() - test_started)
 
     if watcher:
         print("\nSerial")

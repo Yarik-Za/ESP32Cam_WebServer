@@ -13,6 +13,7 @@
 #include "config.h"
 #include "input_validation.h"
 #include "stream_state.h"
+#include "reset_reason.h"
 
 WebServerManager webServer;
 
@@ -501,6 +502,8 @@ void WebServerManager::handleStatus()
     json += "\"ssid\":\"" + jsonEscape(wifiManager.getSSID()) + "\",";
     json += "\"cameraReady\":" + jsonBool(cameraManager.isReady()) + ",";
     json += "\"streaming\":" + jsonBool(cameraManager.isStreaming()) + ",";
+    json += "\"uptime\":" + String(millis() / 1000) + ",";
+    json += "\"resetReason\":\"" + String(resetReasonName(esp_reset_reason())) + "\",";
     json += "\"stopReason\":\"" + String(stopReasonName(cameraManager.getStopReason())) + "\",";
     json += "\"flash\":" + String(cameraManager.getFlash()) + ",";
     json += "\"quality\":" + String(cameraManager.getQuality()) + ",";

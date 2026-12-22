@@ -6,6 +6,7 @@
 #include "telegram_bot.h"
 #include "camera_manager.h"
 #include "web_server.h"
+#include "reset_reason.h"
 
 // =====================================================
 // Инициализация ESP32-CAM
@@ -20,6 +21,8 @@ void setup()
     Serial.println("================================");
     Serial.println("       ESP32-CAM STARTUP");
     Serial.println("================================");
+
+    Serial.printf("[BOOT] Reset reason: %s\n", resetReasonName(esp_reset_reason()));
 
     // 1. Запускаем Wi-Fi и подключаемся к сохранённой сети.
     // Если настройки отсутствуют — поднимается точка доступа.

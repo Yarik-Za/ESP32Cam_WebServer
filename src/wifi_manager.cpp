@@ -18,7 +18,7 @@ namespace
 
     constexpr uint32_t NOTIFICATION_RETRY_MS = 10000;
     constexpr uint32_t MDNS_RETRY_INTERVAL_MS = 10000;
-    constexpr char MDNS_HOSTNAME[] = "cam";
+    constexpr char MDNS_HOSTNAME[] = DEVICE_HOSTNAME;
 }
 
 bool WiFiManager::begin()
