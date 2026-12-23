@@ -22,107 +22,132 @@
             </div>
         </header>
 
-        <main class="layout">
-            <section class="panel">
+        <main class="layout dashboard-layout">
+            <!-- Видео -->
+            <section class="panel video-panel">
                 <h2>Камера</h2>
                 <div class="camera">
                     <img id="cameraImage" alt="Видеопоток" hidden>
                     <div class="placeholder" id="cameraPlaceholder">Камера остановлена</div>
                 </div>
                 <div class="camera-controls">
-                    <button class="primary" id="startButton" >Запустить</button>
-                    <button class="danger" id="stopButton"  disabled>Остановить</button>
+                    <button class="primary" id="startButton">Запустить</button>
+                    <button class="danger" id="stopButton" disabled>Остановить</button>
                 </div>
                 <div class="message" id="cameraMessage"></div>
             </section>
-
-            <div>
-                <section class="panel" style="margin-bottom:18px">
-                    <h2>Изображение</h2>
-
-                    <div class="control">
-                        <label>
-                            <span>Яркость вспышки</span>
-                            <span class="value" id="flashValue">0</span>
-                        </label>
-                        <input type="range" id="flashSlider" min="0" max="50" value="0"
-
-                             >
+        
+            <!-- Настройки изображения -->
+            <section class="panel image-panel">
+                <h2>Изображение</h2>
+        
+                <div class="control">
+                    <label>
+                        <span>Яркость вспышки</span>
+                        <span class="value" id="flashValue">0</span>
+                    </label>
+                    <input type="range" id="flashSlider" min="0" max="50" value="0">
+                </div>
+        
+                <div class="control">
+                    <label>Ориентация изображения</label>
+                    <div class="orientation-controls">
+                        <button id="mirrorButton" aria-pressed="false">Зеркало</button>
+                        <button id="flipButton" aria-pressed="false">Переворот</button>
                     </div>
-
-                    <div class="control">
-                        <label>Ориентация изображения</label>
-                        <div class="orientation-controls">
-                            <button id="mirrorButton"  aria-pressed="false">
-                                Зеркало
-                            </button>
-                            <button id="flipButton"  aria-pressed="false">
-                                Переворот
-                            </button>
-                        </div>
-                        <div class="message">
-                            Оба режима вместе поворачивают изображение на 180°.
-                        </div>
+                    <div class="message">
+                        Оба режима вместе поворачивают изображение на 180°.
                     </div>
-
-                    <div class="control">
-                        <label for="quality">Качество JPEG</label>
-                        <select id="quality" >
-                            <option value="4">Максимальное</option>
-                            <option value="8">Высокое</option>
-                            <option value="12" selected>Хорошее</option>
-                            <option value="20">Среднее</option>
-                            <option value="30">Экономное</option>
-                            <option value="40">Минимальное</option>
-                        </select>
+                </div>
+        
+                <div class="control">
+                    <label for="quality">Качество JPEG</label>
+                    <select id="quality">
+                        <option value="4">Максимальное</option>
+                        <option value="8">Высокое</option>
+                        <option value="12" selected>Хорошее</option>
+                        <option value="20">Среднее</option>
+                        <option value="30">Экономное</option>
+                        <option value="40">Минимальное</option>
+                    </select>
+                </div>
+        
+                <div class="control">
+                    <label for="resolution">Разрешение</label>
+                    <select id="resolution">
+                        <option value="6">QVGA (320×240)</option>
+                        <option value="10" selected>VGA (640×480)</option>
+                        <option value="11">SVGA (800×600)</option>
+                        <option value="12">XGA (1024×768)</option>
+                        <option value="13">HD (1280×720)</option>
+                        <option value="14">SXGA (1280×1024)</option>
+                        <option value="15">UXGA (1600×1200)</option>
+                    </select>
+                </div>
+                <div class="message" id="settingsMessage"></div>
+            </section>
+        
+            <!-- Температура -->
+            <section class="panel temperature-panel">
+                <h2>Температура чипа</h2>
+                <div class="temperature-value">
+                    <strong id="chipTemperature">—</strong>
+                    <span>°C</span>
+                </div>
+                <div class="message">Внутренний датчик ESP32</div>
+            </section>
+        
+            <!-- Имя камеры -->
+            <section class="panel hostname-panel">
+                <h2>Название камеры</h2>
+                <div class="control">
+                    <label for="hostnameInput">Имя устройства (mDNS)</label>
+                    <input type="text" id="hostnameInput" maxlength="63" placeholder="Загрузка..." disabled autocomplete="off"
+                        spellcheck="false">
+                    <div class="message">
+                        Адрес камеры: <strong id="hostnameAddress">—</strong>
                     </div>
-
-                    <div class="control">
-                        <label for="resolution">Разрешение</label>
-                        <select id="resolution" >
-                            <option value="6">QVGA (320×240)</option>
-                            <option value="10" selected>VGA (640×480)</option>
-                            <option value="11">SVGA (800×600)</option>
-                            <option value="12">XGA (1024×768)</option>
-                            <option value="13">HD (1280×720)</option>
-                            <option value="14">SXGA (1280×1024)</option>
-                            <option value="15">UXGA (1600×1200)</option>
-                        </select>
-                    </div>
-                    <div class="message" id="settingsMessage"></div>
-                </section>
-
-                <section class="panel">
-                    <h2>Состояние платы и Wi-Fi</h2>
-                    <div class="wifi-info">
-                        <div>Температура чипа: <strong id="chipTemperature">—</strong></div>
-                        <div>Состояние Wi-Fi: <strong id="wifiState">Проверка...</strong></div>
-                        <div>Сеть: <strong id="wifiSSID">—</strong></div>
-                        <div>IP: <strong id="wifiIP">—</strong></div>
-                    </div>
-                    <div class="wifi-actions">
-                        <button class="primary" id="scanButton" >Найти сети</button>
-                    </div>
-                    <div class="network-list" id="networkList">
-                        <div class="placeholder">Нажми «Найти сети»</div>
-                    </div>
-                    <div class="password-box" id="passwordBox">
-                        <label for="wifiPassword">Пароль выбранной сети</label>
-                        <input type="password" id="wifiPassword" placeholder="Введите пароль"
-                            autocomplete="new-password">
-                    </div>
-                    <button class="primary connect-button" id="connectButton"
-                        disabled>Подключиться</button>
-                    <div class="message" id="wifiMessage"></div>
-                </section>
-            </div>
+                </div>
+                <button class="primary" id="hostnameButton">Изменить имя</button>
+                <div class="message" id="hostnameMessage"></div>
+            </section>
+        
+            <!-- Wi-Fi -->
+            <section class="panel wifi-panel">
+                <h2>Wi-Fi</h2>
+                <div class="wifi-info">
+                    <div>Состояние Wi-Fi: <strong id="wifiState">Проверка...</strong></div>
+                    <div>Сеть: <strong id="wifiSSID">—</strong></div>
+                    <div>IP: <strong id="wifiIP">—</strong></div>
+                </div>
+        
+                <div class="wifi-actions">
+                    <button class="primary" id="scanButton">Найти сети</button>
+                </div>
+        
+                <div class="network-list" id="networkList">
+                    <div class="placeholder">Нажми «Найти сети»</div>
+                </div>
+        
+                <div class="password-box" id="passwordBox">
+                    <label for="wifiPassword">Пароль выбранной сети</label>
+                    <input type="password" id="wifiPassword" placeholder="Введите пароль" autocomplete="new-password">
+                </div>
+        
+                <button class="primary connect-button" id="connectButton" disabled>
+                    Подключиться
+                </button>
+                <div class="message" id="wifiMessage"></div>
+            </section>
         </main>
+
 
         <div class="footer">ESP32-CAM · Local web interface</div>
     </div>
 
     <script src="/js/state.js"></script>
 <script src="/js/api.js"></script>
+<script src="/js/hostname.js"></script>
 <script src="/js/camera.js"></script>
 <script src="/js/settings.js"></script>
 <script src="/js/wifi.js"></script>

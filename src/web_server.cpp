@@ -425,6 +425,8 @@ void WebServerManager::begin()
                { handleFlash(); });
     _server.on(WEB_SETTINGS_PATH, HTTP_POST, [this]()
                { handleSettings(); });
+    _server.on("/api/hostname", HTTP_POST, [this]()
+               { handleHostname(); });
     _server.on("/api/scan", HTTP_GET, [this]()
                { handleScan(); });
     _server.onNotFound([this]()
@@ -500,6 +502,7 @@ void WebServerManager::handleStatus()
     json += "\"configMode\":" + jsonBool(wifiManager.isConfigMode()) + ",";
     json += "\"ip\":\"" + jsonEscape(wifiManager.getIP()) + "\",";
     json += "\"ssid\":\"" + jsonEscape(wifiManager.getSSID()) + "\",";
+    json += "\"hostname\":\"" + jsonEscape(wifiManager.getHostname()) + "\",";
     json += "\"cameraReady\":" + jsonBool(cameraManager.isReady()) + ",";
     json += "\"streaming\":" + jsonBool(cameraManager.isStreaming()) + ",";
     json += "\"uptime\":" + String(millis() / 1000) + ",";
@@ -694,6 +697,26 @@ void WebServerManager::handleSettings()
     sendJson(200, "{\"success\":true}");
 }
 
+void WebServerManager::handleHostname()
+{
+    if (!_server.hasArg("hostname"))
+    {
+        sendJson(400, "{\"success\":false,\"error\":\"Missing hostname\"}");
+        return;
+    }
+
+    const String hostname = _server.arg("hostname");
+
+    if (!wifiManager.saveHostname(hostname))
+    {
+        sendJson(400, "{\"success\":false,\"error\":\"Invalid hostname\"}");
+        return;
+    }
+
+    sendJson(200, "{\"success\":true,\"hostname\":\"" +
+                      jsonEscape(wifiManager.getHostname()) + "\"}");
+}
+
 void WebServerManager::handleScan()
 {
     Serial.println("[WIFI] Scanning networks...");
@@ -753,7 +776,7 @@ void WebServerManager::handleNotFound()
     {
         contentType = "text/css";
     }
-    else if (uri == "/js/state.js" || uri == "/js/api.js" || uri == "/js/camera.js" || uri == "/js/settings.js" || uri == "/js/wifi.js" || uri == "/js/app.js")
+    else if (uri == "/js/state.js" || uri == "/js/api.js" || uri == "/js/camera.js" || uri == "/js/settings.js" || uri == "/js/wifi.js" || uri == "/js/app.js" || uri == "/js/hostname.js")
     {
         contentType = "application/javascript";
     }

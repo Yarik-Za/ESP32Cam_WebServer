@@ -1,61 +1,61 @@
 :root {
-            color-scheme: dark;
-            --bg: #10141d;
-            --panel: #191f2b;
-            --panel2: #222a38;
-            --border: #30394a;
-            --text: #f1f4f9;
-            --muted: #929db0;
-            --accent: #f59e0b;
-            --green: #22c55e;
-            --red: #ef4444;
-            --warning: #fbbf24;
-        }
+    color-scheme: dark;
+    --bg: #10141d;
+    --panel: #191f2b;
+    --panel2: #222a38;
+    --border: #30394a;
+    --text: #f1f4f9;
+    --muted: #929db0;
+    --accent: #f59e0b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --warning: #fbbf24;
+}
 
-        * {
-            box-sizing: border-box;
-        }
+* {
+    box-sizing: border-box;
+}
 
-        body {
-            margin: 0;
-            padding: 20px;
-            background: var(--bg);
-            color: var(--text);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }
+body {
+    margin: 0;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
 
-        button,
-        input,
-        select {
-            font: inherit;
-        }
+button,
+input,
+select {
+    font: inherit;
+}
 
-        button {
-            border: 0;
-            border-radius: 11px;
-            padding: 12px 16px;
-            background: var(--panel2);
-            color: var(--text);
-            cursor: pointer;
-            transition: .15s;
-        }
+button {
+    border: 0;
+    border-radius: 11px;
+    padding: 12px 16px;
+    background: var(--panel2);
+    color: var(--text);
+    cursor: pointer;
+    transition: .15s;
+}
 
-        button:active {
-            transform: scale(.98);
-        }
+button:active {
+    transform: scale(.98);
+}
 
-        button:disabled {
-            opacity: .35;
-            cursor: not-allowed;
-        }
+button:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+}
 
-        .primary {
-            background: var(--accent);
-            color: #17120a;
-            font-weight: 700;
-        }
+.primary {
+    background: var(--accent);
+    color: #17120a;
+    font-weight: 700;
+}
 
-        .danger {
+.danger {
     background: #dc2626;
     color: #ffffff;
     font-weight: 700;
@@ -65,276 +65,344 @@
     background: #b91c1c;
 }
 
-        .container {
-            width: 100%;
-            max-width: 1050px;
-            margin: 0 auto;
-        }
+.container {
+    width: 100%;
+    max-width: 1050px;
+    margin: 0 auto;
+}
 
-        header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 15px;
-            margin-bottom: 22px;
-        }
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 22px;
+}
 
-        h1 {
-            margin: 0;
-            font-size: 25px;
-        }
+h1 {
+    margin: 0;
+    font-size: 25px;
+}
 
-        .subtitle {
-            color: var(--muted);
-            font-size: 13px;
-            margin-top: 5px;
-        }
+.subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 5px;
+}
 
-        .status {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: var(--muted);
-            font-size: 13px;
-        }
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 13px;
+}
 
-        .dot {
-            width: 9px;
-            height: 9px;
-            border-radius: 50%;
-            background: var(--red);
-        }
+.dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--red);
+}
 
-        .dot.online {
-            background: var(--green);
-        }
+.dot.online {
+    background: var(--green);
+}
 
-        .layout {
-            display: grid;
-            grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
-            gap: 18px;
-        }
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.65fr);
+    grid-template-areas:
+        "video image"
+        "temperature hostname"
+        "wifi wifi";
+    gap: 18px;
+    align-items: start;
+}
 
-        .panel {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 18px;
-            min-width: 0;
-        }
+.video-panel {
+    grid-area: video;
+}
 
-        .panel h2 {
-            font-size: 16px;
-            margin: 0 0 16px;
-        }
+.image-panel {
+    grid-area: image;
+}
 
-        .camera {
-            overflow: hidden;
-            background: #080b10;
-            border-radius: 12px;
-            aspect-ratio: 4 / 3;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
+.temperature-panel {
+    grid-area: temperature;
+}
 
-        .camera img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
+.hostname-panel {
+    grid-area: hostname;
+}
 
-        .placeholder {
-            color: var(--muted);
-            text-align: center;
-            padding: 20px;
-        }
+.wifi-panel {
+    grid-area: wifi;
+}
 
-        .camera-controls,
-        .orientation-controls {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 9px;
-            margin-top: 14px;
-        }
+.temperature-value {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 12px;
+}
 
-        .camera-controls button {
-            flex: 1;
-            min-width: 110px;
-        }
+.temperature-value strong {
+    font-size: 38px;
+    color: var(--accent);
+    line-height: 1.2;
+}
 
-        .orientation-controls button {
-            flex: 1;
-            min-width: 130px;
-        }
+.temperature-value span {
+    color: var(--muted);
+    font-size: 18px;
+}
 
-        .orientation-controls button.active {
-            background: var(--accent);
-            color: #17120a;
-            font-weight: 700;
-        }
+#hostnameInput {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel2);
+    color: var(--text);
+    outline: none;
+}
 
-        .control {
-            margin-bottom: 22px;
-        }
+#hostnameInput:disabled {
+    opacity: 0.75;
+    cursor: default;
+}
 
-        .control:last-child {
-            margin-bottom: 0;
-        }
+#hostnameButton {
+    width: 100%;
+}
 
-        .control label {
-            display: flex;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 10px;
-            font-size: 14px;
-        }
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    min-width: 0;
+}
 
-        .value {
-            color: var(--accent);
-            font-weight: 700;
-        }
+.panel h2 {
+    font-size: 16px;
+    margin: 0 0 16px;
+}
 
-        input[type="range"] {
-            width: 100%;
-            accent-color: var(--accent);
-        }
+.camera {
+    overflow: hidden;
+    background: #080b10;
+    border-radius: 12px;
+    aspect-ratio: 4 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
 
-        select,
-        input[type="password"] {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            background: var(--panel2);
-            color: var(--text);
-            outline: none;
-        }
+.camera img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
 
-        .wifi-info {
-            padding: 12px;
-            margin-bottom: 14px;
-            background: var(--panel2);
-            border-radius: 10px;
-            font-size: 13px;
-            color: var(--muted);
-            line-height: 1.7;
-            overflow-wrap: anywhere;
-        }
+.placeholder {
+    color: var(--muted);
+    text-align: center;
+    padding: 20px;
+}
 
-        .wifi-actions {
-            display: flex;
-            gap: 9px;
-            margin-bottom: 13px;
-        }
+.camera-controls,
+.orientation-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-top: 14px;
+}
 
-        .wifi-actions button {
-            flex: 1;
-        }
+.camera-controls button {
+    flex: 1;
+    min-width: 110px;
+}
 
-        .network-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 250px;
-            overflow-y: auto;
-            margin-bottom: 14px;
-        }
+.orientation-controls button {
+    flex: 1;
+    min-width: 130px;
+}
 
-        .network {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 12px;
-            background: var(--panel2);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            cursor: pointer;
-        }
+.orientation-controls button.active {
+    background: var(--accent);
+    color: #17120a;
+    font-weight: 700;
+}
 
-        .network.selected {
-            border-color: var(--accent);
-            background: #30291e;
-        }
+.control {
+    margin-bottom: 22px;
+}
 
-        .network-name {
-            min-width: 0;
-            overflow-wrap: anywhere;
-            font-size: 14px;
-        }
+.control:last-child {
+    margin-bottom: 0;
+}
 
-        .network-meta {
-            white-space: nowrap;
-            color: var(--muted);
-            font-size: 12px;
-        }
+.control label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 14px;
+}
 
-        .password-box {
-            display: none;
-            margin-bottom: 12px;
-        }
+.value {
+    color: var(--accent);
+    font-weight: 700;
+}
 
-        .password-box.visible {
-            display: block;
-        }
+input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+}
 
-        .password-box label {
-            display: block;
-            font-size: 13px;
-            margin-bottom: 8px;
-            color: var(--muted);
-        }
+select,
+input[type="password"] {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel2);
+    color: var(--text);
+    outline: none;
+}
 
-        .connect-button {
-            width: 100%;
-        }
+.wifi-info {
+    padding: 12px;
+    margin-bottom: 14px;
+    background: var(--panel2);
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
 
-        .message {
-            min-height: 20px;
-            margin-top: 10px;
-            color: var(--muted);
-            font-size: 13px;
-            overflow-wrap: anywhere;
-        }
+.wifi-actions {
+    display: flex;
+    gap: 9px;
+    margin-bottom: 13px;
+}
 
-        .message.error {
-            color: #ff8585;
-        }
+.wifi-actions button {
+    flex: 1;
+}
 
-        .message.success {
-            color: var(--green);
-        }
+.network-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 250px;
+    overflow-y: auto;
+    margin-bottom: 14px;
+}
 
-        .message.warning {
-            color: var(--warning);
-        }
+.network {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+}
 
-        .footer {
-            text-align: center;
-            color: var(--muted);
-            font-size: 12px;
-            margin-top: 20px;
-        }
+.network.selected {
+    border-color: var(--accent);
+    background: #30291e;
+}
 
-        @media (max-width: 720px) {
-            body {
-                padding: 13px;
-            }
+.network-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
 
-            .layout {
-                grid-template-columns: 1fr;
-            }
+.network-meta {
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 12px;
+}
 
-            header {
-                align-items: flex-start;
-            }
+.password-box {
+    display: none;
+    margin-bottom: 12px;
+}
 
-            h1 {
-                font-size: 22px;
-            }
+.password-box.visible {
+    display: block;
+}
 
-            .panel {
-                padding: 14px;
-            }
-        }
+.password-box label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 8px;
+    color: var(--muted);
+}
+
+.connect-button {
+    width: 100%;
+}
+
+.message {
+    min-height: 20px;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.message.error {
+    color: #ff8585;
+}
+
+.message.success {
+    color: var(--green);
+}
+
+.message.warning {
+    color: var(--warning);
+}
+
+.footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 20px;
+}
+
+@media (max-width: 720px) {
+    body {
+        padding: 13px;
+    }
+
+    .layout {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "video"
+            "image"
+            "temperature"
+            "hostname"
+            "wifi";
+    }
+
+    header {
+        align-items: flex-start;
+    }
+
+    h1 {
+        font-size: 22px;
+    }
+
+    .panel {
+        padding: 14px;
+    }
+}

@@ -18,7 +18,67 @@ namespace
 
     constexpr uint32_t NOTIFICATION_RETRY_MS = 10000;
     constexpr uint32_t MDNS_RETRY_INTERVAL_MS = 10000;
-    constexpr char MDNS_HOSTNAME[] = DEVICE_HOSTNAME;
+    constexpr char HOSTNAME_NVS_NAMESPACE[] = "device_cfg";
+    constexpr char HOSTNAME_NVS_KEY[] = "hostname";
+
+    String currentHostname = DEVICE_HOSTNAME;
+
+    bool isValidHostname(const String &hostname)
+    {
+        if (hostname.isEmpty() || hostname.length() > 63 ||
+            hostname.startsWith("-") || hostname.endsWith("-"))
+        {
+            return false;
+        }
+
+        for (size_t i = 0; i < hostname.length(); ++i)
+        {
+            const char c = hostname[i];
+
+            const bool valid =
+                (c >= 'a' && c <= 'z') ||
+                (c >= 'A' && c <= 'Z') ||
+                (c >= '0' && c <= '9') ||
+                c == '-';
+
+            if (!valid)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    void loadHostname()
+    {
+        Preferences preferences;
+
+        if (!preferences.begin(HOSTNAME_NVS_NAMESPACE, true))
+        {
+            Serial.println("[MDNS] Cannot open hostname preferences.");
+            return;
+        }
+
+        const String saved =
+            preferences.getString(HOSTNAME_NVS_KEY, DEVICE_HOSTNAME);
+
+        preferences.end();
+
+        if (isValidHostname(saved))
+        {
+            currentHostname = saved;
+        }
+        else
+        {
+            currentHostname = DEVICE_HOSTNAME;
+            Serial.println("[MDNS] Invalid hostname. Using default.");
+        }
+
+        Serial.printf(
+            "[MDNS] Device hostname: %s\n",
+            currentHostname.c_str());
+    }
 }
 
 bool WiFiManager::begin()
@@ -27,6 +87,7 @@ bool WiFiManager::begin()
 
     WiFi.persistent(false);
     WiFi.setAutoReconnect(true);
+    loadHostname();
 
     if (!loadCredentials()) {
         Serial.println("[WIFI] No saved credentials.");
@@ -68,11 +129,16 @@ void WiFiManager::loop()
              millis() - lastMdnsAttempt >= MDNS_RETRY_INTERVAL_MS)) {
             lastMdnsAttempt = millis();
 
-            if (MDNS.begin(MDNS_HOSTNAME)) {
+            if (MDNS.begin(currentHostname.c_str()))
+            {
                 mdnsStarted = true;
                 MDNS.addService("http", "tcp", WEB_SERVER_PORT);
-                Serial.printf("[WIFI] mDNS ready: http://%s.local\n", MDNS_HOSTNAME);
-            } else {
+                Serial.printf(
+                    "[WIFI] mDNS ready: http://%s.local\n",
+                    currentHostname.c_str());
+            }
+            else
+            {
                 Serial.println("[WIFI] mDNS startup failed. Will retry.");
             }
         }
@@ -94,7 +160,7 @@ void WiFiManager::loop()
             message += "🌐 Network: " + WiFi.SSID() + "\n";
             message += "📍 Local IP: " + ip + "\n";
             message += "🔗 Web panel: http://" + ip + "\n";
-            message += "🏠 mDNS: http://" + String(MDNS_HOSTNAME) + ".local";
+            message += "🏠 mDNS: http://" + currentHostname + ".local";
 
             if (telegramBot.sendMessage(message)) {
                 connectionNotificationPending = false;
@@ -407,4 +473,64 @@ String WiFiManager::getSSID() const
     }
 
     return _ssid;
+}
+String WiFiManager::getHostname() const
+{
+    return currentHostname;
+}
+
+bool WiFiManager::saveHostname(const String &hostname)
+{
+    if (!isValidHostname(hostname))
+    {
+        Serial.println("[MDNS] Invalid hostname.");
+        return false;
+    }
+
+    Preferences preferences;
+
+    if (!preferences.begin(HOSTNAME_NVS_NAMESPACE, false))
+    {
+        Serial.println("[MDNS] Cannot open NVS for writing.");
+        return false;
+    }
+
+    const size_t written =
+        preferences.putString(HOSTNAME_NVS_KEY, hostname);
+
+    preferences.end();
+
+    if (written != hostname.length())
+    {
+        Serial.println("[MDNS] Failed to save hostname.");
+        return false;
+    }
+
+    if (mdnsStarted)
+    {
+        MDNS.end();
+        mdnsStarted = false;
+        lastMdnsAttempt = 0;
+    }
+
+    currentHostname = hostname;
+
+    if (WiFi.status() == WL_CONNECTED)
+    {
+        if (MDNS.begin(currentHostname.c_str()))
+        {
+            mdnsStarted = true;
+            MDNS.addService("http", "tcp", WEB_SERVER_PORT);
+
+            Serial.printf(
+                "[MDNS] New hostname: http://%s.local\n",
+                currentHostname.c_str());
+        }
+        else
+        {
+            Serial.println("[MDNS] Failed to restart mDNS.");
+        }
+    }
+
+    return true;
 }

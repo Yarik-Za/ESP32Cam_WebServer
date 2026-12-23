@@ -13,6 +13,8 @@ public:
 
     String getIP() const;
     String getSSID() const;
+    String getHostname() const;
+    bool saveHostname(const String &hostname);
 
     bool saveCredentials(const String& ssid, const String& password);
     bool clearCredentials();

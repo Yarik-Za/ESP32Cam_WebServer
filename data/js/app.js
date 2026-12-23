@@ -7,6 +7,9 @@
 
             try {
                 const data = await apiRequest("/api/status");
+                if (data.hostname && !hostnameEditing) {
+                    setHostname(data.hostname);
+                }
 
                 document.getElementById("statusDot").classList.toggle(
                     "online",
@@ -90,6 +93,7 @@
 
 
         async function initializePage() {
+            initializeHostname();
                 streamBusy = true;
                 updateStreamButtons();
 

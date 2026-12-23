@@ -22,6 +22,7 @@ private:
     void handleStop();
     void handleFlash();
     void handleSettings();
+    void handleHostname();
 
     void handleNotFound();
     void sendJson(int statusCode, const String &json);
