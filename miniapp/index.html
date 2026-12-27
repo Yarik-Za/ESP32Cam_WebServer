@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ESP32-CAM</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#12141c;--card:#222530;--line:#333745;--field:#2c2f3b;--muted:#9aa0ad;--accent:#f57610;--green:#22c55e}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:#fff;overflow-x:hidden}
+body{font:13.5px/1.3 -apple-system,BlinkMacSystemFont,Roboto,sans-serif;min-height:var(--tg-viewport-stable-height,100vh);padding:calc(8px + var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px))) 12px calc(14px + var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));max-width:520px;margin:auto}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+button,input,select{font:inherit;color:inherit;border:0;background:none;outline-offset:2px}
+button{cursor:pointer}button:disabled{opacity:.5}
+header{display:flex;align-items:center;gap:13px;height:46px;margin-bottom:6px;position:relative}
+header>svg{width:32px;height:32px;color:var(--accent);fill:currentColor;stroke:none}
+h1{font-size:17px}
+.state{font-size:12px;color:#d5d8df}
+.state::before,.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}
+.off .state::before,.off .dot::before{background:#ef4444}
+.round{position:absolute;top:5px;width:34px;height:34px;border-radius:50%;background:var(--card);font-weight:700}
+.tg .round{visibility:hidden}
+.video{position:relative;background:#000;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:120px}
+.video img{display:block;width:100%;height:auto}
+.live{position:absolute;top:8px;left:8px;background:#000a;border-radius:6px;padding:4px 9px;font-weight:700;font-size:12px}
+.live::before{content:"● ";color:#ef4444}
+.stub{display:flex;align-items:center;justify-content:center;aspect-ratio:1.82;color:var(--muted);padding:16px;text-align:center}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.stat{display:flex;align-items:center;gap:14px;min-height:52px;padding:6px 14px 6px 18px}
+.stat svg{width:30px;height:30px}
+.stat b{font-size:15px;display:block}.stat small{color:var(--muted)}
+#temp{font-size:20px}
+h2{font-size:12.5px;color:var(--muted);text-transform:uppercase;margin:19px 0 7px}
+.grid.actions{margin:0}
+.actions button{display:flex;align-items:center;justify-content:center;gap:12px;height:44px;border-radius:12px;font-weight:700}
+.primary{background:var(--accent)!important}
+.flash{display:flex;align-items:center;gap:10px;height:44px;padding:0 11px;margin-top:8px}
+input[type=range]{flex:1;min-width:0;height:44px;appearance:none;-webkit-appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p,0%),#444856 var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:19px;height:19px;border-radius:50%;background:#fff;margin-top:-7px}
+output{min-width:48px;text-align:right}
+details{margin-top:8px}
+summary{display:flex;align-items:center;gap:14px;min-height:44px;padding:0 15px;font-weight:700;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary svg:first-child{color:var(--accent)}
+summary svg:last-child{margin-left:auto;transition:.2s;width:18px}
+details[open] summary svg:last-child{transform:rotate(180deg)}
+.body{padding:0 15px 10px}
+.line{display:grid;grid-template-columns:110px 1fr;align-items:center;min-height:44px;gap:6px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--field);border-radius:9px}
+.seg button{height:36px;border-radius:9px}
+.seg .on{background:var(--accent);font-weight:700}
+select,.body input:not([type=checkbox]){width:100%;height:38px;background:var(--field);border-radius:9px;padding:0 10px;font-size:16px}
+option{background:var(--field)}
+.switch{display:flex;justify-content:space-between;align-items:center;min-height:36px}
+.switch input{appearance:none;-webkit-appearance:none;width:40px;height:22px;border-radius:11px;background:#444856;position:relative;transition:.2s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{left:20px}
+.wide{width:100%;height:44px;border-radius:9px;margin-top:8px;font-weight:700}
+dl div{display:flex;justify-content:space-between;align-items:center;min-height:22px}
+dt{color:#c3c7d0}
+#host{text-align:right;width:140px}
+#host:focus{background:var(--field);border-radius:6px}
+#msg{min-height:18px;margin:5px 2px 0;color:var(--muted);font-size:12px}
+#msg.error{color:#ef4444}
+#networks button{display:block;width:100%;text-align:left;min-height:44px;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<svg hidden>
+<symbol id="cam" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h8l2 3h2a2 2 0 012 2v11a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h2zM12 9a4 4 0 100 8 4 4 0 000-8z"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M3 9a13 13 0 0118 0M6.5 13a8 8 0 0111 0M10 16.5a3 3 0 014 0M12 20h0"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+</svg>
+<header>
+<svg><use href="#cam"/></svg>
+<div><h1>ESP32-CAM</h1><div class="state" id="state">В сети</div></div>
+</header>
+
+<div class="video">
+<img id="video" alt="Видеопоток" hidden>
+<div class="stub" id="stub">Камера остановлена</div>
+</div>
+
+<div class="grid">
+<div class="card stat"><svg style="color:var(--accent)" viewBox="0 0 24 24"><path d="M14 14V5a2 2 0 00-4 0v9a4 4 0 104 0zM12 9v9"/></svg><b id="temp">—</b></div>
+<div class="card stat"><svg style="color:var(--green)"><use href="#wifi"/></svg><div><b id="link">—</b><small id="rssi">—</small></div></div>
+</div>
+
+<h2>Управление камерой</h2>
+<button class="primary wide" id="toggle" disabled>▶ Запустить</button>
+<p id="msg" role="status"></p>
+
+<label class="card flash">
+<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/></svg>Вспышка
+<input type="range" id="flash" max="50" value="0"><output id="flashOut"></output>
+</label>
+
+<details class="card" open>
+<summary><svg viewBox="0 0 24 24"><path d="M7 3h14v14H7zM3 7v14h14M8 15l4-5 3 3 2-2 3 4"/></svg>Настройки изображения<svg><use href="#down"/></svg></summary>
+<div class="body">
+<div class="line">Качество<div class="seg" id="quality"><button data-v="30">Низкое</button><button data-v="20">Среднее</button><button data-v="8">Высокое</button></div></div>
+<label class="line">Разрешение<select id="size"><option value="6">QVGA (320×240)</option><option value="10">VGA (640×480)</option><option value="11">SVGA (800×600)</option><option value="12">XGA (1024×768)</option><option value="13">HD (1280×720)</option><option value="14">SXGA (1280×1024)</option><option value="15">UXGA (1600×1200)</option></select></label>
+<label class="switch">Зеркально по горизонтали<input type="checkbox" id="hmirror"></label>
+<label class="switch">Зеркально по вертикали<input type="checkbox" id="vflip"></label>
+</div>
+</details>
+
+<details class="card" id="wifiBox">
+<summary><svg><use href="#wifi"/></svg>Настройки Wi-Fi<svg><use href="#down"/></svg></summary>
+<div class="body">
+<button class="wide" id="scan" style="background:var(--field);margin:0">Найти сети</button>
+<div id="networks"></div>
+<input id="newSsid" readonly placeholder="Выберите сеть из списка" aria-label="Сеть" style="margin-top:8px">
+<input type="password" id="password" placeholder="Пароль" autocomplete="new-password" style="margin-top:8px">
+<button class="wide primary" id="connect" disabled>Подключиться</button>
+</div>
+</details>
+
+<details class="card" open>
+<summary><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h0"/></svg>Информация об устройстве<svg><use href="#down"/></svg></summary>
+<dl class="body">
+<div><dt>Имя устройства</dt><dd><input id="host" value="" maxlength="63" aria-label="Имя устройства" style="height:22px;padding:0;background:none;font-size:16px"> ✎</dd></div><div><dd style="margin-left:auto"><button id="saveName" class="primary" style="border-radius:7px;padding:5px 12px" hidden>Сохранить имя</button></dd></div>
+<div><dt>IP-адрес</dt><dd id="ip">—</dd></div>
+<div><dt>Время работы</dt><dd id="uptime">—</dd></div>
+<div><dt>Состояние камеры</dt><dd class="dot" id="ready">—</dd></div>
+</dl>
+</details>
+
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
