@@ -118,12 +118,10 @@
                 }
 
                 await refreshStatus();
-                setInterval(refreshStatus, 3000);
+                setInterval(refreshStatus, 2000);
             }
         // Сразу задаём правильное состояние кнопок до первого ответа API.
         updateStreamButtons();
         updateOrientationButtons();
 
-        // refreshStatus();
-        // setInterval(refreshStatus, 3000);
         initializePage();
