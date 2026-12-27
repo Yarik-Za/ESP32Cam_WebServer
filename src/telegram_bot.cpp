@@ -25,7 +25,7 @@ namespace
     String telegramApiUrl(const String &method)
     {
         return "https://api.telegram.org/bot" +
-               String(Secrets::TELEGRAM_BOT_TOKEN) + "/" + method;
+               String(secrets::TELEGRAM_BOT_TOKEN) + "/" + method;
     }
 
     String urlEncode(const String &value)
@@ -162,8 +162,8 @@ void TelegramBotManager::begin()
 {
     Serial.println("[TELEGRAM] Initializing...");
 
-    if (String(Secrets::TELEGRAM_BOT_TOKEN).isEmpty() ||
-        String(Secrets::TELEGRAM_CHAT_ID).isEmpty())
+    if (String(secrets::TELEGRAM_BOT_TOKEN).isEmpty() ||
+        String(secrets::TELEGRAM_CHAT_ID).isEmpty())
     {
         Serial.println("[TELEGRAM] Token or Chat ID not configured.");
         return;
@@ -283,7 +283,7 @@ bool TelegramBotManager::deliver(const char *text)
 
     http.addHeader("Content-Type", "application/x-www-form-urlencoded");
 
-    String body = "chat_id=" + urlEncode(String(Secrets::TELEGRAM_CHAT_ID));
+    String body = "chat_id=" + urlEncode(String(secrets::TELEGRAM_CHAT_ID));
     body += "&text=" + urlEncode(String(text));
 
     const int responseCode = http.POST(body);
@@ -392,7 +392,7 @@ bool TelegramBotManager::pollUpdates()
             text = text.substring(0, at);
         }
 
-        if (execute && chatId == String(Secrets::TELEGRAM_CHAT_ID) &&
+        if (execute && chatId == String(secrets::TELEGRAM_CHAT_ID) &&
             !text.isEmpty() && text.length() < COMMAND_SIZE)
         {
             char command[COMMAND_SIZE];

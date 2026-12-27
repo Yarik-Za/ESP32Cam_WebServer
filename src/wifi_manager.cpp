@@ -5,6 +5,7 @@
 
 #include "wifi_manager.h"
 #include "config.h"
+#include "secrets.h"
 #include "telegram_bot.h"
 
 WiFiManager wifiManager;
@@ -413,8 +414,8 @@ void WiFiManager::startConfigAP()
         WIFI_AP_SUBNET);
 
     const bool result = WiFi.softAP(
-        WIFI_AP_SSID,
-        WIFI_AP_PASSWORD,
+        secrets::WIFI_AP_SSID,
+        secrets::WIFI_AP_PASSWORD,
         WIFI_AP_CHANNEL,
         false,
         WIFI_AP_MAX_CLIENTS);
@@ -423,7 +424,7 @@ void WiFiManager::startConfigAP()
 
     if (result) {
         Serial.println("[WIFI] Setup AP started.");
-        Serial.printf("[WIFI] SSID: %s\n", WIFI_AP_SSID);
+        Serial.printf("[WIFI] SSID: %s\n", secrets::WIFI_AP_SSID);
         Serial.printf("[WIFI] IP: %s\n", WiFi.softAPIP().toString().c_str());
     } else {
         Serial.println("[WIFI] Failed to start setup AP.");

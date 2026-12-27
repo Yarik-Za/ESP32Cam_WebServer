@@ -2,6 +2,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <secrets.h>
 
 // =====================================================
 // ESP32-CAM: общая конфигурация проекта
@@ -28,9 +29,6 @@ constexpr uint32_t SERIAL_BAUD_RATE = 115200;
 // -----------------------------------------------------
 // Wi-Fi Access Point для первоначальной настройки
 // -----------------------------------------------------
-
-#define WIFI_AP_SSID "ESP32-CAM-Setup"
-#define WIFI_AP_PASSWORD "28173940"
 
 constexpr uint8_t WIFI_AP_CHANNEL = 1;
 constexpr uint8_t WIFI_AP_MAX_CLIENTS = 2;

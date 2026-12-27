@@ -6,7 +6,7 @@
 //файл переименовать в secrets.h и заполнить токен и chat_id
 #pragma once
 
-namespace Secrets
+namespace secrets
 {
     constexpr char TELEGRAM_BOT_TOKEN[] = ""; // Replace with your bot token
     constexpr char TELEGRAM_CHAT_ID[] = ""; // Replace with your chat ID   
