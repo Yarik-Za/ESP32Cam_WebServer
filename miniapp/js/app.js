@@ -47,6 +47,7 @@ function render() {
 async function refresh() {
   try {
     status = await api.status();
+    api.setBase(status.ip);
     if (watching && !status.streaming && !busy) {
       if (status.stopReason === "manual") {
         watching = false;

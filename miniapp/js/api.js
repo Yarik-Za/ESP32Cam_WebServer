@@ -1,6 +1,10 @@
 // Запросы идут строго по очереди: ESP32 обслуживает их в одном цикле.
 const api = (() => {
-  const base = window.APP_CONFIG.apiBase;
+  let base = window.APP_CONFIG.apiBase;
+
+  function setBase(ip) {
+    if (ip) base = `http://${ip}`;
+  }
   let queue = Promise.resolve();
   let pending = 0;
 
@@ -34,6 +38,7 @@ const api = (() => {
   }
 
   return {
+    setBase,
     busy: () => pending > 0,
     status: () => request("/api/status"),
     start: () => request("/api/start", {}),
