@@ -7,7 +7,7 @@ on:
       - tgminiapp
     paths:
       - "miniapp/**"
-      - ".github/workflows/deploy-miniapp.yml"
+      - ".github/workflows/deploy-tg-miniapp.yml"
   workflow_dispatch:
 
 permissions:
