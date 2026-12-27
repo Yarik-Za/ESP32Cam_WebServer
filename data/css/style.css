@@ -67,7 +67,7 @@ button:disabled {
 
 .container {
     width: 100%;
-    max-width: 1050px;
+    max-width: 1600px;
     margin: 0 auto;
 }
 
@@ -125,11 +125,12 @@ h1 {
 }
 
 .top-row {
-    grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.65fr);
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
+    
 }
 
 .middle-row {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
 
 /* ===== Панели ===== */
@@ -143,7 +144,9 @@ h1 {
     display: flex;
     flex-direction: column;
 }
-
+.image-panel {
+    height: 100%;
+}
 .panel h2 {
     font-size: 16px;
     margin: 0 0 16px;
@@ -156,9 +159,10 @@ h1 {
 /* ===== Видео ===== */
 
 .video-panel .camera {
-    flex: 1;
-    aspect-ratio: auto;
-    min-height: 320px;
+    flex: none;
+    width: 100%;
+    height: clamp(320px, 35vw, 520px);
+    min-height: 0;
 }
 
 .camera {
@@ -171,6 +175,7 @@ h1 {
 }
 
 .camera img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: contain;
@@ -397,9 +402,10 @@ input[type="password"],
         grid-template-columns: 1fr;
     }
 
-    .video-panel .camera {
-        min-height: 240px;
-    }
+   .video-panel .camera {
+       height: clamp(240px, 70vw, 420px);
+       min-height: 0;
+   }
 
     header {
         align-items: flex-start;
